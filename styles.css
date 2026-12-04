@@ -982,6 +982,7 @@ h4 { font-size: var(--step-1); font-weight: 600; letter-spacing: -0.012em; }
 }
 .feature h4 { margin-bottom: .25rem; color: var(--gold-200); }
 .feature p { color: var(--text-muted); font-size: .95rem; }
+#visit .feature h3 { color: #FFFFFF !important; }
 
 /* --- Pricing ------------------------------------------------------------ */
 .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.25rem, 2.5vw, 2.5rem); align-items: stretch; }
