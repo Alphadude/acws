@@ -852,6 +852,7 @@ h4 { font-size: var(--step-1); font-weight: 600; letter-spacing: -0.012em; }
   font-size: var(--step--1);
   line-height: 1.5;
 }
+:root .reel__caption h3 { color: #FFFFFF !important; }
 
 .reel__play {
   position: absolute; z-index: 3;
