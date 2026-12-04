@@ -2,7 +2,7 @@
  * ACWS: African & Caribbean Wedding Show
  * Client Application Logic & State Management
  * Modeled after Asian Bridal Fest UK interaction architecture
- * Event Date: Saturday, 14th March 2027 · Porchester Hall, London
+ * Event Date: Sunday, 14th March 2027 · Porchester Hall, London
  */
 
 document.addEventListener('DOMContentLoaded', () => {
