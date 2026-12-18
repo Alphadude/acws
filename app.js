@@ -474,9 +474,26 @@ async function syncModalPricing() {
         const key = opt.dataset.packageKey;
         if (key && pricing.vendor[key]) {
           const item = pricing.vendor[key];
-          opt.textContent = `${item.label} (£${item.priceInPounds.toLocaleString()})`;
+          opt.textContent = `${item.label} (£${item.priceInPounds.toLocaleString()} VAT included)`;
           opt.dataset.price = `£${item.priceInPounds.toLocaleString()}`;
           opt.dataset.amountPence = item.amountInPence;
+        }
+      });
+    }
+
+    // 3. Sync homepage vendor pricing grid cards
+    if (pricing.vendor) {
+      document.querySelectorAll('.price[data-home-package-key]').forEach(card => {
+        const key = card.getAttribute('data-home-package-key');
+        const item = key && pricing.vendor[key];
+        if (!item) return;
+        const nameEl = card.querySelector('.price__name');
+        const amountEl = card.querySelector('.price__amount');
+        if (nameEl && item.label) {
+          nameEl.textContent = item.label;
+        }
+        if (amountEl) {
+          amountEl.innerHTML = `&pound;${item.priceInPounds.toLocaleString()}<small>VAT included</small>`;
         }
       });
     }
