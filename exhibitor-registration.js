@@ -29,16 +29,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
       Object.keys(vendorPrices).forEach(key => {
         const item = vendorPrices[key];
+        const formattedPrice = `£${item.priceInPounds.toLocaleString()}`;
         const priceSpan = document.getElementById(`price-val-${key}`);
         if (priceSpan) {
-          priceSpan.textContent = `£${item.priceInPounds.toLocaleString()}`;
+          priceSpan.textContent = formattedPrice;
         }
         const radio = document.querySelector(`input[name="paymentTier"][data-tier-key="${key}"]`);
         if (radio) {
           radio.dataset.amountPence = item.amountInPence;
-          radio.dataset.price = `£${item.priceInPounds.toLocaleString()}`;
+          radio.dataset.price = formattedPrice;
           radio.setAttribute('data-amount-pence', item.amountInPence);
-          radio.setAttribute('data-price', `£${item.priceInPounds.toLocaleString()}`);
+          radio.setAttribute('data-price', formattedPrice);
+          if (item.label) {
+            const displayStr = `${item.label} — ${formattedPrice} (VAT included)`;
+            radio.dataset.display = displayStr;
+            radio.setAttribute('data-display', displayStr);
+            const titleEl = radio.closest('.pkg-card')?.querySelector('.pkg-card__title');
+            if (titleEl) {
+              titleEl.textContent = item.label;
+            }
+          }
         }
       });
     } catch (err) {
@@ -336,10 +346,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const clientPriceInPence = Number(packageChecked.dataset.amountPence || packageChecked.getAttribute('data-amount-pence')) || undefined;
     let paymentTier = 'standard';
     const lowerTier = rawTier.toLowerCase();
-    if (lowerTier === 'catwalk' || lowerTier.includes('runway') || lowerTier.includes('catwalk')) {
-      paymentTier = 'catwalk';
-    } else if (lowerTier === 'premium' || lowerTier.includes('signature') || lowerTier.includes('premium')) {
+    if (lowerTier === 'premium' || lowerTier.includes('designer') || lowerTier.includes('signature') || (lowerTier.includes('catwalk') && lowerTier.includes('stand'))) {
       paymentTier = 'premium';
+    } else if (lowerTier === 'catwalk' || lowerTier.includes('runway') || lowerTier.includes('catwalk')) {
+      paymentTier = 'catwalk';
     } else if (lowerTier === 'executive' || lowerTier.includes('executive')) {
       paymentTier = 'executive';
     } else {
@@ -575,7 +585,14 @@ document.addEventListener('DOMContentLoaded', () => {
           const phone = cached.phone || '';
           const instagram = cached.instagram || '';
           const category = cached.category || 'Wedding Professional';
-          const tierDisplay = verified.paymentTier ? `${verified.paymentTier.toUpperCase()} Stand (Paid)` : (cached.paymentTier || 'Stand Booking');
+          const tierLabelMap = {
+            catwalk: 'Fashion Runway',
+            standard: 'Exhibitor Stand',
+            premium: 'Designer Catwalk & Stand',
+            executive: 'Executive Feature Stand'
+          };
+          const tierName = verified.paymentTier ? (tierLabelMap[verified.paymentTier.toLowerCase()] || verified.paymentTier.toUpperCase()) : null;
+          const tierDisplay = tierName ? `${tierName} (Paid)` : (cached.paymentTier || 'Stand Booking');
           const submissionDate = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
           const refEl = document.getElementById('receipt-ref');

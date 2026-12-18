@@ -627,11 +627,11 @@
 
         <div class="price-grid">
 
-          <!-- Runway Package -->
-          <div class="price">
+          <!-- Fashion Runway -->
+          <div class="price" data-home-package-key="runway">
             <span class="price__size">Catwalk Only</span>
-            <div class="price__name">Runway Package</div>
-            <div class="price__amount">&pound;500<small>VAT included</small></div>
+            <div class="price__name">Fashion Runway</div>
+            <div class="price__amount">&pound;350<small>VAT included</small></div>
             <p class="price__desc">
               For fashion brands seeking high-impact visibility without an exhibition space.
             </p>
@@ -645,16 +645,16 @@
               <li>Brand content creation</li>
             </ul>
             <div class="price__foot">
-              <a class="btn btn--ghost-gold btn--block" href="exhibitor-registration.html#package-selector">Apply For Runway</a>
+              <a class="btn btn--ghost-gold btn--block" href="exhibitor-registration#package-selector">Apply For Fashion Runway</a>
             </div>
           </div>
 
-          <!-- Essential Exhibitor Package (Featured) -->
-          <div class="price price--featured">
+          <!-- Exhibitor Stand (Featured) -->
+          <div class="price price--featured" data-home-package-key="essential">
             <div class="price__flag">Most Popular &middot; Direct Bookings</div>
             <span class="price__size">Exhibition Stand</span>
-            <div class="price__name">Essential Exhibitor Package</div>
-            <div class="price__amount">&pound;650<small>Plus VAT</small></div>
+            <div class="price__name">Exhibitor Stand</div>
+            <div class="price__amount">&pound;400<small>VAT included</small></div>
             <p class="price__desc">
               Best for direct bookings and consultations.
             </p>
@@ -671,15 +671,15 @@
               <li>Inclusion in ACWS vendor referral network</li>
             </ul>
             <div class="price__foot">
-              <a class="btn btn--gold btn--block" href="exhibitor-registration.html#package-selector">Apply For Essential</a>
+              <a class="btn btn--gold btn--block" href="exhibitor-registration#package-selector">Apply For Exhibitor Stand</a>
             </div>
           </div>
 
-          <!-- Signature Package -->
-          <div class="price">
+          <!-- Designer Catwalk & Stand -->
+          <div class="price" data-home-package-key="signature">
             <span class="price__size">Space + Catwalk</span>
-            <div class="price__name">Signature Package</div>
-            <div class="price__amount">&pound;1,050<small>Plus VAT</small></div>
+            <div class="price__name">Designer Catwalk &amp; Stand</div>
+            <div class="price__amount">&pound;700<small>VAT included</small></div>
             <p class="price__desc">
               Exhibition Space + Catwalk — For brands seeking visibility and authority.
             </p>
@@ -688,7 +688,7 @@
               Established couture designers &amp; premier luxury brands demanding maximum presence
             </div>
             <ul>
-              <li>Includes everything in Essential, plus:</li>
+              <li>Includes everything in Exhibitor Stand, plus:</li>
               <li>Dedicated Runway showcase slot on the live catwalk</li>
               <li>5 professional models provided</li>
               <li>Brand content creation</li>
@@ -696,7 +696,7 @@
               <li>Priority feature across ACWS marketing campaigns</li>
             </ul>
             <div class="price__foot">
-              <a class="btn btn--ghost-gold btn--block" href="exhibitor-registration.html#package-selector">Apply For Signature</a>
+              <a class="btn btn--ghost-gold btn--block" href="exhibitor-registration#package-selector">Apply For Designer Catwalk &amp; Stand</a>
             </div>
           </div>
 
@@ -1101,9 +1101,9 @@
             <label class="form-label" for="vnd-booth-pref">Package Preference <span class="req">*</span></label>
             <select id="vnd-booth-pref" name="boothPreference" class="form-control" required>
               <option value="" disabled selected>Select your preferred package</option>
-              <option value="runway" data-package-key="runway" data-price="£500" data-amount-pence="50000">Runway Package (&pound;500 VAT included)</option>
-              <option value="essential" data-package-key="essential" data-price="£650" data-amount-pence="65000">Essential Exhibitor Package (&pound;650 Plus VAT)</option>
-              <option value="signature" data-package-key="signature" data-price="£1,050" data-amount-pence="105000">Signature Package (&pound;1,050 Plus VAT)</option>
+              <option value="runway" data-package-key="runway" data-price="£350" data-amount-pence="35000">Fashion Runway (&pound;350 VAT included)</option>
+              <option value="essential" data-package-key="essential" data-price="£400" data-amount-pence="40000">Exhibitor Stand (&pound;400 VAT included)</option>
+              <option value="signature" data-package-key="signature" data-price="£700" data-amount-pence="70000">Designer Catwalk &amp; Stand (&pound;700 VAT included)</option>
             </select>
             <span class="form-err" id="err-vnd-booth-pref"></span>
           </div>

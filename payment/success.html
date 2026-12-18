@@ -465,11 +465,20 @@
 
         if (data.type === 'vendor' || regType === 'vendor') {
           // Vendor Layout
+          const vendorTierLabels = {
+            catwalk: 'Fashion Runway',
+            standard: 'Exhibitor Stand',
+            premium: 'Designer Catwalk & Stand',
+            executive: 'Executive Feature Stand'
+          };
+          const resolvedTierLabel = data.paymentTier
+            ? (vendorTierLabels[String(data.paymentTier).toLowerCase()] || `${String(data.paymentTier).toUpperCase()} Stand`)
+            : null;
           document.getElementById('success-title').textContent = 'Exhibitor Stand Confirmed!';
           document.getElementById('success-subtitle').textContent = 'Your stand booking payment has been verified. Welcome to the ACWS 2027 showcase.';
           document.getElementById('res-name').textContent = data.businessName || (cachedPending && cachedPending.businessName) || 'Exhibitor';
           document.getElementById('res-email').textContent = data.email || (cachedPending && cachedPending.email) || '—';
-          document.getElementById('res-package').textContent = (data.paymentTier ? `${data.paymentTier.toUpperCase()} Stand` : (cachedPending && cachedPending.package)) || 'Exhibitor Stand';
+          document.getElementById('res-package').textContent = resolvedTierLabel || (cachedPending && cachedPending.package) || 'Exhibitor Stand';
 
           document.getElementById('vendor-onboarding-section').style.display = 'block';
           showToast('Payment Verified! 🎉', `Exhibitor stand booking confirmed (Ref: ${finalRef})`);
