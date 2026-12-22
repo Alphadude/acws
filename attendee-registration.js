@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const locationSelect = document.getElementById('att-location');
   const discoverySelect = document.getElementById('att-discovery');
   const consentPrivacy = document.getElementById('reg-consent-privacy');
+  const consentFaqTerms = document.getElementById('reg-consent-faq-terms');
 
   // Preload clean pass badge background template
   const passTemplateImg = new Image();
@@ -179,6 +180,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (consentPrivacy) {
     consentPrivacy.addEventListener('change', () => clearError('err-consent-privacy'));
+  }
+
+  if (consentFaqTerms) {
+    consentFaqTerms.addEventListener('change', () => clearError('err-consent-faq-terms'));
   }
 
   const serviceCheckboxes = document.querySelectorAll('input[name="servicesNeeded"]');
@@ -483,6 +488,13 @@ document.addEventListener('DOMContentLoaded', () => {
       isValid = false;
       setError('err-consent-privacy', 'You must read and acknowledge the ACWS Privacy Notice to register.');
       if (!firstErrorElement) firstErrorElement = consentPrivacy;
+    }
+
+    // 13. Required FAQ Terms & Conditions Acceptance
+    if (consentFaqTerms && !consentFaqTerms.checked) {
+      isValid = false;
+      setError('err-consent-faq-terms', 'You must read and accept the terms on the ACWS FAQ page before submitting.');
+      if (!firstErrorElement) firstErrorElement = consentFaqTerms;
     }
 
     // Scroll to first error if invalid
