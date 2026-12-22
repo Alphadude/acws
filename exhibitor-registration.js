@@ -182,6 +182,11 @@ document.addEventListener('DOMContentLoaded', () => {
     consentAdmin.addEventListener('change', () => clearError('err-consent-admin'));
   }
 
+  const consentFaqTerms = document.getElementById('reg-consent-faq-terms');
+  if (consentFaqTerms) {
+    consentFaqTerms.addEventListener('change', () => clearError('err-consent-faq-terms'));
+  }
+
   // --- Location Service Integration ---
   const vndLocStatus = document.getElementById('vnd-location-status');
   const vndLocBtn = document.getElementById('btn-detect-vnd-location');
@@ -315,6 +320,13 @@ document.addEventListener('DOMContentLoaded', () => {
       isValid = false;
       setError('err-consent-admin', 'You must read and acknowledge the ACWS Privacy Notice to submit your application.');
       if (!firstErrorElement) firstErrorElement = consentAdmin;
+    }
+
+    // 14. Required FAQ Terms & Conditions Acceptance
+    if (consentFaqTerms && !consentFaqTerms.checked) {
+      isValid = false;
+      setError('err-consent-faq-terms', 'You must read and accept the terms on the ACWS FAQ page before submitting.');
+      if (!firstErrorElement) firstErrorElement = consentFaqTerms;
     }
 
     // Scroll to first error if invalid

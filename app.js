@@ -227,12 +227,13 @@ function handleAttendeeSubmit(e) {
   const form = e.target;
   let isValid = true;
 
-  clearErrors(['att-full-name', 'att-email', 'att-phone', 'att-ticket-type']);
+  clearErrors(['att-full-name', 'att-email', 'att-phone', 'att-ticket-type', 'att-faq-terms']);
 
   const nameInput = document.getElementById('att-full-name');
   const emailInput = document.getElementById('att-email');
   const phoneInput = document.getElementById('att-phone');
   const ticketInput = document.getElementById('att-ticket-type');
+  const attFaqTermsInput = document.getElementById('att-faq-terms');
 
   if (!nameInput.value.trim()) {
     showFieldError('att-full-name', 'Please provide your full name');
@@ -251,6 +252,11 @@ function handleAttendeeSubmit(e) {
 
   if (!ticketInput.value) {
     showFieldError('att-ticket-type', 'Please select your ticket package');
+    isValid = false;
+  }
+
+  if (attFaqTermsInput && !attFaqTermsInput.checked) {
+    showFieldError('att-faq-terms', 'Please accept the terms on the ACWS FAQ page to continue');
     isValid = false;
   }
 
@@ -303,7 +309,7 @@ function handleVendorSubmit(e) {
   const form = e.target;
   let isValid = true;
 
-  clearErrors(['vnd-business-name', 'vnd-category', 'vnd-contact-name', 'vnd-email', 'vnd-phone', 'vnd-booth-pref']);
+  clearErrors(['vnd-business-name', 'vnd-category', 'vnd-contact-name', 'vnd-email', 'vnd-phone', 'vnd-booth-pref', 'vnd-faq-terms']);
 
   const businessInput = document.getElementById('vnd-business-name');
   const categoryInput = document.getElementById('vnd-category');
@@ -311,6 +317,7 @@ function handleVendorSubmit(e) {
   const emailInput = document.getElementById('vnd-email');
   const phoneInput = document.getElementById('vnd-phone');
   const boothInput = document.getElementById('vnd-booth-pref');
+  const vndFaqTermsInput = document.getElementById('vnd-faq-terms');
 
   if (!businessInput.value.trim()) {
     showFieldError('vnd-business-name', 'Please enter your brand or business name');
@@ -339,6 +346,11 @@ function handleVendorSubmit(e) {
 
   if (!boothInput.value) {
     showFieldError('vnd-booth-pref', 'Please select your preferred package');
+    isValid = false;
+  }
+
+  if (vndFaqTermsInput && !vndFaqTermsInput.checked) {
+    showFieldError('vnd-faq-terms', 'Please accept the terms on the ACWS FAQ page to continue');
     isValid = false;
   }
 
