@@ -3474,3 +3474,244 @@ legend {
   }
 }
 
+/* --- Payment Schedule Selection Modal & Interactive Amount Pills ---------- */
+.pay-opt-dialog {
+  max-width: 580px;
+}
+.pay-opt-modal-card {
+  padding: 2rem 2rem 1.85rem;
+}
+.pay-opt-header .modal-desc {
+  margin-bottom: 1.25rem;
+  color: var(--espresso-900);
+}
+.pay-opt-list {
+  display: grid;
+  gap: .85rem;
+}
+.pay-opt-card {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.pay-opt-card input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.pay-opt-card__body {
+  border: 1.5px solid rgba(212, 167, 60, .32);
+  border-radius: var(--radius);
+  background: #FFFFFF;
+  padding: 1rem 1.15rem;
+  transition: all .2s var(--ease);
+}
+.pay-opt-card:hover .pay-opt-card__body {
+  border-color: var(--gold-500);
+  background: #FFFEFA;
+  transform: translateY(-1px);
+}
+.pay-opt-card input[type="radio"]:focus-visible + .pay-opt-card__body {
+  outline: 2px solid var(--gold-600);
+  outline-offset: 2px;
+}
+.pay-opt-card input[type="radio"]:checked + .pay-opt-card__body {
+  border-color: var(--gold-600);
+  background: #FFFCF5;
+  box-shadow: 0 0 0 2px var(--gold-500), 0 8px 20px rgba(176, 138, 40, .16);
+}
+.pay-opt-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: .35rem;
+}
+.pay-opt-card__tag {
+  display: inline-block;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: .18rem .55rem;
+  border-radius: 4px;
+  background: rgba(14, 98, 81, .11);
+  color: #0E6251;
+  margin-bottom: .3rem;
+}
+.pay-opt-card__tag--gold {
+  background: rgba(212, 167, 60, .18);
+  color: var(--gold-700);
+}
+.pay-opt-card__tag--neutral {
+  background: rgba(44, 30, 20, .08);
+  color: var(--mocha-500);
+}
+.pay-opt-card__title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--espresso-950);
+  line-height: 1.2;
+}
+.pay-opt-card__amount {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  line-height: 1;
+  white-space: nowrap;
+}
+.pay-opt-card__desc {
+  font-size: .83rem;
+  color: var(--mocha-500);
+  line-height: 1.45;
+  margin: 0;
+}
+.pay-opt-balance-panel {
+  margin-top: .95rem;
+  padding: .95rem 1.05rem;
+  background: #FAF8F3;
+  border: 1px dashed rgba(176, 138, 40, .45);
+  border-radius: var(--radius-sm);
+}
+.pay-opt-balance-panel[hidden] {
+  display: none;
+}
+.pay-opt-balance-panel__title {
+  font-size: .84rem;
+  font-weight: 700;
+  color: var(--espresso-950);
+  margin-bottom: .25rem;
+}
+.pay-opt-balance-panel__hint {
+  font-size: .78rem;
+  color: var(--mocha-500);
+  line-height: 1.45;
+  margin-bottom: .65rem;
+}
+.pay-opt-actions {
+  margin-top: 1.25rem;
+}
+.pay-opt-note {
+  margin-top: .65rem;
+  text-align: center;
+  font-size: .76rem;
+  color: var(--mocha-400);
+}
+
+/* Interactive Amount Trigger Affordances */
+.pkg-card__price--interactive,
+.price__amount--interactive {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35rem;
+  cursor: pointer;
+  padding: .25rem .55rem;
+  margin-left: -.55rem;
+  border-radius: 8px;
+  border: 1px dashed transparent;
+  transition: background .2s var(--ease), border-color .2s var(--ease), transform .15s var(--ease);
+}
+.pkg-card__price--interactive:hover,
+.price__amount--interactive:hover {
+  background: rgba(212, 167, 60, .12);
+  border-color: rgba(212, 167, 60, .45);
+}
+.price__amount--interactive {
+  margin-left: 0;
+  padding: .3rem .65rem;
+  border-color: rgba(212, 167, 60, .28);
+}
+.price__plan-hint {
+  display: block;
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--gold-300);
+  margin-top: .35rem;
+}
+.pkg-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+  width: 100%;
+  margin: -.25rem 0 .75rem 0;
+  padding: .42rem .65rem;
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-size: .75rem;
+  font-weight: 600;
+  background: rgba(212, 167, 60, .11);
+  border: 1px solid rgba(212, 167, 60, .32);
+  color: var(--espresso-900);
+  cursor: pointer;
+  text-align: left;
+  transition: all .2s var(--ease);
+}
+.pkg-plan-pill:hover {
+  background: rgba(212, 167, 60, .2);
+  border-color: var(--gold-600);
+}
+.pkg-plan-pill.is-confirmed {
+  background: #E8F8F5;
+  border-color: #A3E4D7;
+  color: #0E6251;
+}
+.pkg-plan-pill__action {
+  color: var(--gold-700);
+  text-decoration: underline;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pkg-plan-pill.is-confirmed .pkg-plan-pill__action {
+  color: #0E6251;
+}
+.active-pay-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem;
+  padding: .85rem 1.1rem;
+  margin-bottom: 1rem;
+  background: #FFFCF5;
+  border: 1.5px solid rgba(212, 167, 60, .45);
+  border-radius: var(--radius-sm);
+  font-size: .88rem;
+  color: var(--espresso-950);
+}
+.active-pay-summary[hidden] {
+  display: none;
+}
+.active-pay-summary__change {
+  background: transparent;
+  border: 1px solid var(--gold-600);
+  color: var(--gold-700);
+  border-radius: 6px;
+  padding: .3rem .7rem;
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+}
+.active-pay-summary__change:hover {
+  background: var(--gold-500);
+  color: #FFFFFF;
+}
+@media (max-width: 600px) {
+  .pay-opt-modal-card {
+    padding: 1.5rem 1.25rem 1.4rem;
+  }
+  .pay-opt-card__amount {
+    font-size: 1.4rem;
+  }
+}
+
+

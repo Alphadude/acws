@@ -43,7 +43,7 @@
   <meta name="twitter:image" content="https://acwsevents.com/assets/img/og-image.jpg" />
 
   <!-- Apple San Francisco Typeface Stack -->
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 
   <!-- Structured Data: BreadcrumbList -->
   <script type="application/ld+json">
@@ -531,7 +531,7 @@
                 <span class="reg-step-num">7</span>
                 <div>
                   <legend class="reg-section-title">Payment Tier &amp; Stand Package</legend>
-                  <p class="reg-section-desc">Which payment tier will you purchase? Select your preferred exhibitor package below.</p>
+                  <p class="reg-section-desc">Click on your preferred package or amount below to select <strong>70% Deposit</strong>, <strong>100% Full Payment</strong>, or <strong>30% Balance</strong>.</p>
                 </div>
               </div>
 
@@ -543,7 +543,11 @@
                   <div class="pkg-card__inner">
                     <span class="pkg-card__badge">Catwalk Only</span>
                     <h3 class="pkg-card__title">Fashion Runway</h3>
-                    <div class="pkg-card__price"><span id="price-val-runway">&pound;350</span> <small>VAT included</small></div>
+                    <div class="pkg-card__price pkg-card__price--interactive" title="Click to choose 70% deposit, full payment, or 30% balance"><span id="price-val-runway">&pound;350</span> <small>VAT included</small></div>
+                    <div class="pkg-plan-pill" data-plan-pill="runway">
+                      <span class="pkg-plan-pill__label">Click amount: 70% &middot; Full &middot; 30%</span>
+                      <span class="pkg-plan-pill__action">Choose</span>
+                    </div>
                     <p class="pkg-card__desc">For fashion brands seeking high-impact visibility without an exhibition space.</p>
                     <div class="pkg-card__ideal">
                       <strong>Ideal for:</strong> Bridal designers &middot; Suit designers &middot; Jewellery brands &middot; Fashion and cultural accessory brands
@@ -562,7 +566,11 @@
                   <div class="pkg-card__inner">
                     <span class="pkg-card__badge" style="background:#8A6A1C; color:#FFF;">Most Popular</span>
                     <h3 class="pkg-card__title">Exhibitor Stand</h3>
-                    <div class="pkg-card__price"><span id="price-val-essential">&pound;400</span> <small>VAT included</small></div>
+                    <div class="pkg-card__price pkg-card__price--interactive" title="Click to choose 70% deposit, full payment, or 30% balance"><span id="price-val-essential">&pound;400</span> <small>VAT included</small></div>
+                    <div class="pkg-plan-pill" data-plan-pill="essential">
+                      <span class="pkg-plan-pill__label">Click amount: 70% &middot; Full &middot; 30%</span>
+                      <span class="pkg-plan-pill__action">Choose</span>
+                    </div>
                     <p class="pkg-card__desc">Best for direct bookings and consultations.</p>
                     <div class="pkg-card__ideal">
                       <strong>Ideal for:</strong> Makeup artists &middot; D&eacute;cor brands &middot; Cake makers &middot; Wedding planners &middot; Photographers &amp; videographers &middot; Souvenir brands &middot; Travel and honeymoon services &middot; Accessory brands
@@ -584,7 +592,11 @@
                   <div class="pkg-card__inner">
                     <span class="pkg-card__badge">Exhibition Space + Catwalk</span>
                     <h3 class="pkg-card__title">Designer Catwalk &amp; Stand</h3>
-                    <div class="pkg-card__price"><span id="price-val-signature">&pound;700</span> <small>VAT included</small></div>
+                    <div class="pkg-card__price pkg-card__price--interactive" title="Click to choose 70% deposit, full payment, or 30% balance"><span id="price-val-signature">&pound;700</span> <small>VAT included</small></div>
+                    <div class="pkg-plan-pill" data-plan-pill="signature">
+                      <span class="pkg-plan-pill__label">Click amount: 70% &middot; Full &middot; 30%</span>
+                      <span class="pkg-plan-pill__action">Choose</span>
+                    </div>
                     <p class="pkg-card__desc">Exhibition Space + Catwalk — For brands seeking visibility and authority.</p>
                     <div class="pkg-card__ideal">
                       <strong>Ideal for:</strong> Established bridal houses &amp; premium luxury vendors demanding maximum presence
@@ -657,6 +669,12 @@
 
             <!-- SUBMIT BUTTON & SUBMISSION NOTES -->
             <div style="margin-top:2rem;">
+              <div class="active-pay-summary" id="active-vendor-pay-summary" hidden>
+                <div>
+                  <strong>Selected Payment Plan:</strong> <span id="vendor-pay-summary-text">&mdash;</span>
+                </div>
+                <button type="button" class="active-pay-summary__change" id="btn-change-vendor-pay-plan">Change (70% / Full / 30%)</button>
+              </div>
               <button class="btn btn--gold btn--block btn--lg" type="submit" id="btn-submit-registration">
                 Submit Vendor Registration Application
               </button>
@@ -712,6 +730,10 @@
                   <tr>
                     <th>Selected Package:</th>
                     <td id="rec-package">—</td>
+                  </tr>
+                  <tr>
+                    <th>Payment Plan:</th>
+                    <td id="rec-payment-plan">—</td>
                   </tr>
                   <tr>
                     <th>Marketing Consent:</th>
@@ -905,6 +927,7 @@
   <!-- Location & Device Services -->
   <script src="assets/js/location-service.js"></script>
   <script src="assets/js/device-detector.js"></script>
+  <script src="assets/js/payment-modal.js"></script>
   <!-- Registration Script Logic -->
   <script src="exhibitor-registration.js"></script>
 </body>
