@@ -30,6 +30,102 @@ document.addEventListener('DOMContentLoaded', () => {
   // Authoritative API base
   const API_BASE = window.ACWS_API_BASE || 'https://acwsbackend.onrender.com/api/v1';
 
+  // --- Payment Option State (70% Deposit / 100% Full / 30% Balance) ---
+  let selectedPaymentPlan = {
+    confirmed: false,
+    option: 'full_100',
+    bookingRefCode: ''
+  };
+
+  function getTicketRadioFullPence(radio) {
+    if (!radio) return 2000;
+    return Number(radio.dataset.amountPence || radio.getAttribute('data-amount-pence')) || 2000;
+  }
+
+  function getTicketRadioTitle(radio) {
+    if (!radio) return 'Attendee Ticket';
+    const titleEl = radio.closest('.pkg-card')?.querySelector('.pkg-card__title');
+    return (titleEl && titleEl.textContent.trim()) || radio.value || 'Attendee Ticket';
+  }
+
+  function updateAttendeePlanUI() {
+    const checkedRadio = document.querySelector('input[name="ticketType"]:checked');
+    const allRadios = document.querySelectorAll('input[name="ticketType"]');
+
+    allRadios.forEach(radio => {
+      const key = radio.dataset.ticketKey;
+      const pill = key ? document.querySelector(`[data-plan-pill="${key}"]`) : null;
+      if (!pill) return;
+      const labelSpan = pill.querySelector('.pkg-plan-pill__label');
+      const actionSpan = pill.querySelector('.pkg-plan-pill__action');
+
+      if (radio.checked && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
+        const details = window.ACWSPaymentModal.describeSelection(
+          selectedPaymentPlan.option,
+          getTicketRadioFullPence(radio)
+        );
+        pill.classList.add('is-confirmed');
+        if (labelSpan) labelSpan.textContent = `✓ ${details.badgeText}`;
+        if (actionSpan) actionSpan.textContent = 'Change';
+      } else {
+        pill.classList.remove('is-confirmed');
+        if (labelSpan) labelSpan.textContent = 'Click amount: 70% · Full · 30%';
+        if (actionSpan) actionSpan.textContent = 'Choose';
+      }
+    });
+
+    const summaryBox = document.getElementById('active-attendee-pay-summary');
+    const summaryText = document.getElementById('attendee-pay-summary-text');
+    const submitBtn = document.getElementById('btn-submit-attendee');
+
+    if (checkedRadio && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
+      const details = window.ACWSPaymentModal.describeSelection(
+        selectedPaymentPlan.option,
+        getTicketRadioFullPence(checkedRadio)
+      );
+      const tTitle = getTicketRadioTitle(checkedRadio);
+      if (summaryBox && summaryText) {
+        const refNote = selectedPaymentPlan.bookingRefCode ? ` · Ref: ${selectedPaymentPlan.bookingRefCode}` : '';
+        summaryText.textContent = `${tTitle} — ${details.shortLabel}: ${details.payableFormatted} (Total ${details.fullFormatted})${refNote}`;
+        summaryBox.hidden = false;
+      }
+      if (submitBtn && !submitBtn.disabled) {
+        submitBtn.textContent = `Complete & Pay ${details.shortLabel} (${details.payableFormatted})`;
+      }
+    } else {
+      if (summaryBox) summaryBox.hidden = true;
+      if (submitBtn && !submitBtn.disabled) {
+        submitBtn.textContent = 'Complete Registration & Confirm Passes';
+      }
+    }
+  }
+
+  function openAttendeePaymentModal(radio, onAfterConfirm) {
+    if (!radio || !window.ACWSPaymentModal) return;
+    const currentEmail = emailInput ? emailInput.value.trim() : '';
+    window.ACWSPaymentModal.open({
+      context: 'attendee',
+      tierKey: radio.dataset.ticketKey || '',
+      title: getTicketRadioTitle(radio),
+      fullAmountPence: getTicketRadioFullPence(radio),
+      currentOption: selectedPaymentPlan.confirmed ? selectedPaymentPlan.option : 'deposit_70',
+      bookingRefCode: selectedPaymentPlan.bookingRefCode,
+      initialEmail: currentEmail,
+      confirmVerb: 'Confirm',
+      onConfirm: (details) => {
+        selectedPaymentPlan = {
+          confirmed: true,
+          option: details.option,
+          bookingRefCode: details.bookingRefCode || ''
+        };
+        updateAttendeePlanUI();
+        if (typeof onAfterConfirm === 'function') {
+          onAfterConfirm(details);
+        }
+      }
+    });
+  }
+
   // --- Dynamic Ticket Pricing Sync ---
   async function loadTicketPrices() {
     try {
@@ -53,6 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
           radio.setAttribute('data-price', `£${item.priceInPounds}`);
         }
       });
+      updateAttendeePlanUI();
     } catch (err) {
       console.warn('Could not load dynamic ticket prices, using cached defaults:', err);
     }
@@ -193,8 +290,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const ticketRadios = document.querySelectorAll('input[name="ticketType"]');
   ticketRadios.forEach(radio => {
-    radio.addEventListener('change', () => clearError('err-ticket-type'));
+    radio.addEventListener('change', () => {
+      clearError('err-ticket-type');
+      updateAttendeePlanUI();
+    });
   });
+
+  document.querySelectorAll('#ticket-selector .pkg-card').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target && e.target.tagName === 'INPUT') return;
+      const radio = card.querySelector('input[name="ticketType"]');
+      if (!radio) return;
+      radio.checked = true;
+      clearError('err-ticket-type');
+      openAttendeePaymentModal(radio);
+    });
+  });
+
+  const changeAttendeePlanBtn = document.getElementById('btn-change-attendee-pay-plan');
+  if (changeAttendeePlanBtn) {
+    changeAttendeePlanBtn.addEventListener('click', () => {
+      const checked = document.querySelector('input[name="ticketType"]:checked');
+      if (checked) openAttendeePaymentModal(checked);
+    });
+  }
+
+  // Pre-select ticket & payment plan if navigated with query params (?ticket=...&plan=...)
+  const preselectTicket = urlParams.get('ticket') || urlParams.get('tier');
+  const preselectPlan = urlParams.get('plan');
+  if (preselectTicket) {
+    const matchingTicket = document.querySelector(
+      `input[name="ticketType"][data-ticket-key="${CSS.escape(preselectTicket)}"], input[name="ticketType"][value="${CSS.escape(preselectTicket)}"]`
+    );
+    if (matchingTicket) {
+      matchingTicket.checked = true;
+    }
+  }
+  if (preselectPlan && window.ACWSPaymentModal && window.ACWSPaymentModal.VALID_OPTIONS.includes(preselectPlan)) {
+    selectedPaymentPlan.confirmed = true;
+    selectedPaymentPlan.option = preselectPlan;
+  }
+  try {
+    const prefillRaw = sessionStorage.getItem('acws_prefill_attendee');
+    if (prefillRaw) {
+      const prefill = JSON.parse(prefillRaw);
+      sessionStorage.removeItem('acws_prefill_attendee');
+      if (prefill.fullName && nameInput) nameInput.value = prefill.fullName;
+      if (prefill.email && emailInput) emailInput.value = prefill.email;
+      if (prefill.phone && phoneInput) phoneInput.value = prefill.phone;
+    }
+  } catch (err) {
+    // Ignore storage error
+  }
+  updateAttendeePlanUI();
 
   // --- 3. Toast Notifications ---
   function showToast(title, message, isError = false) {
@@ -509,6 +657,18 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    // Prompt user to select 70% Deposit / 100% Full / 30% Balance if not yet confirmed
+    if (!selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
+      openAttendeePaymentModal(ticketChecked, () => {
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+        }
+      });
+      return;
+    }
+
     // --- 6. Form Submission with Backend Integration ---
     const submitBtn = document.getElementById('btn-submit-attendee');
     const originalBtnText = submitBtn.innerHTML;
@@ -518,8 +678,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const marketingConsent = document.getElementById('reg-consent-marketing').checked;
     const partnerConsent = document.getElementById('reg-consent-partners').checked;
     const ticketType = ticketChecked.value;
-    const ticketPrice = ticketChecked.getAttribute('data-price') || '£20';
-    const clientPriceInPence = Number(ticketChecked.dataset.amountPence || ticketChecked.getAttribute('data-amount-pence')) || undefined;
+    const fullPriceInPence = getTicketRadioFullPence(ticketChecked);
+    const planDetails = window.ACWSPaymentModal
+      ? window.ACWSPaymentModal.describeSelection(selectedPaymentPlan.option, fullPriceInPence)
+      : {
+          option: 'full_100',
+          percentage: 100,
+          payablePence: fullPriceInPence,
+          payableFormatted: ticketChecked.getAttribute('data-price') || '£20',
+          shortLabel: '100% Full Payment',
+          statusLabel: 'Paid in Full'
+        };
+    const ticketPrice = planDetails.payableFormatted || ticketChecked.getAttribute('data-price') || '£20';
+    const clientPriceInPence = planDetails.payablePence || undefined;
 
     // Capture user location snapshot
     let locationData = null;
@@ -558,6 +729,10 @@ document.addEventListener('DOMContentLoaded', () => {
       ticketType,
       ticketPrice,
       clientPriceInPence,
+      fullPriceInPence,
+      paymentOption: planDetails.option,
+      paymentPercentage: planDetails.percentage,
+      ...(selectedPaymentPlan.bookingRefCode ? { bookingRefCode: selectedPaymentPlan.bookingRefCode } : {}),
       privacyAcknowledged: true,
       marketingConsent,
       partnerConsent
@@ -575,16 +750,15 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify(submissionPayload)
       });
 
-      // Defensive handling: if backend strict validator rejects extra contact, location, or device fields, retry cleanly
-      if (!response.ok && (submissionPayload.phone || submissionPayload.instagram || submissionPayload.locationData || submissionPayload.deviceInfo)) {
+      // Defensive handling: if backend strict validator rejects extra contact, location, device, or payment fields, retry cleanly
+      if (!response.ok) {
         const testJson = await response.clone().json().catch(() => null);
         const errMsg = testJson && (testJson.message || JSON.stringify(testJson.errors || ''));
-        if (errMsg && (errMsg.includes('phone') || errMsg.includes('instagram') || errMsg.includes('locationData') || errMsg.includes('deviceInfo'))) {
+        const optionalKeys = ['phone', 'instagram', 'locationData', 'deviceInfo', 'fullPriceInPence', 'paymentOption', 'paymentPercentage', 'bookingRefCode'];
+        const rejectedKeys = optionalKeys.filter(k => errMsg && errMsg.includes(k));
+        if (rejectedKeys.length > 0) {
           const fallbackPayload = { ...submissionPayload };
-          if (errMsg.includes('phone')) delete fallbackPayload.phone;
-          if (errMsg.includes('instagram')) delete fallbackPayload.instagram;
-          if (errMsg.includes('locationData')) delete fallbackPayload.locationData;
-          if (errMsg.includes('deviceInfo')) delete fallbackPayload.deviceInfo;
+          rejectedKeys.forEach(k => { delete fallbackPayload[k]; });
           response = await fetch(`${API_BASE}/attendees`, {
             method: 'POST',
             headers: {
@@ -670,7 +844,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('rec-instagram').textContent = instagram || 'None provided';
       }
       document.getElementById('rec-type').textContent = attendeeType;
-      document.getElementById('rec-ticket-type').textContent = `${ticketType} (${ticketPrice})`;
+      document.getElementById('rec-ticket-type').textContent = `${ticketType} (${planDetails.fullFormatted || ticketPrice})`;
+      const recPlanEl = document.getElementById('rec-payment-plan');
+      if (recPlanEl) {
+        recPlanEl.textContent = `${planDetails.shortLabel} (${planDetails.payableFormatted})`;
+      }
       document.getElementById('rec-timeframe').textContent = weddingTimeframe || 'Not applicable';
       document.getElementById('rec-location').textContent = weddingLocation || 'Not applicable';
       document.getElementById('rec-budget').textContent = weddingBudget;
@@ -822,7 +1000,22 @@ document.addEventListener('DOMContentLoaded', () => {
           const typeEl = document.getElementById('rec-type');
           if (typeEl) typeEl.textContent = cached.attendeeType || 'Guest';
           const ticketEl = document.getElementById('rec-ticket-type');
-          if (ticketEl) ticketEl.textContent = `${ticketType} (${ticketPrice}) · PAID`;
+          if (ticketEl) ticketEl.textContent = `${ticketType} (${ticketPrice})`;
+          const planEl = document.getElementById('rec-payment-plan');
+          if (planEl) {
+            const resolvedOption = verified.paymentOption || cached.paymentOption || 'full_100';
+            const baseFullPence = Number(verified.fullPriceInPence || cached.fullPriceInPence || cached.clientPriceInPence) || 0;
+            if (window.ACWSPaymentModal && baseFullPence > 0) {
+              const d = window.ACWSPaymentModal.describeSelection(resolvedOption, baseFullPence);
+              planEl.textContent = d.statusLabel;
+            } else {
+              planEl.textContent = resolvedOption === 'deposit_70'
+                ? '70% Deposit Paid'
+                : resolvedOption === 'balance_30'
+                  ? '30% Remaining Balance Paid'
+                  : 'Paid in Full (100%)';
+            }
+          }
           const timeEl = document.getElementById('rec-timeframe');
           if (timeEl) timeEl.textContent = cached.weddingTimeframe || 'Not applicable';
           const locEl = document.getElementById('rec-location');

@@ -350,6 +350,7 @@
 
   <!-- QR Code Library -->
   <script src="../assets/js/qrcode.min.js"></script>
+  <script src="../assets/js/payment-modal.js"></script>
 
   <!-- Pass Generation Logic -->
   <script>
@@ -470,6 +471,49 @@
         const submissionDate = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
         document.getElementById('res-timestamp').textContent = submissionDate;
 
+        const stageParam = (urlParams.get('stage') || '').toLowerCase();
+        const inferredFromStage = stageParam === 'deposit_70'
+          ? 'deposit_70'
+          : stageParam === 'balance_30'
+            ? 'balance_30'
+            : stageParam === 'full'
+              ? 'full_100'
+              : '';
+        const inferredFromStatus = data.paymentStatus === 'deposit_paid' ? 'deposit_70' : '';
+        const resolvedOption = data.paymentOption
+          || inferredFromStatus
+          || inferredFromStage
+          || (cachedPending && cachedPending.paymentOption)
+          || 'full_100';
+        const fullPence = Number(
+          data.fullPriceInPence
+          || (data.totalPackageAmount ? Math.round(Number(data.totalPackageAmount) * 100) : 0)
+          || (data.totalTicketAmount ? Math.round(Number(data.totalTicketAmount) * 100) : 0)
+          || (cachedPending && cachedPending.fullPriceInPence)
+        ) || 0;
+        const paidPence = Number(
+          data.amountPaidInPence
+          || (data.pricePaid ? Math.round(Number(data.pricePaid) * 100) : 0)
+          || (cachedPending && cachedPending.clientPriceInPence)
+        ) || 0;
+
+        const resStatusEl = document.getElementById('res-status');
+        if (resStatusEl) {
+          if (window.ACWSPaymentModal && fullPence > 0) {
+            const scheduleInfo = window.ACWSPaymentModal.describeSelection(resolvedOption, fullPence);
+            resStatusEl.textContent = scheduleInfo.statusLabel;
+          } else if (resolvedOption === 'deposit_70') {
+            const amtTxt = (paidPence > 0 && window.ACWSPaymentModal) ? ` (${window.ACWSPaymentModal.formatPence(paidPence)})` : '';
+            resStatusEl.textContent = `70% Deposit Paid${amtTxt} — 30% Balance due by 14 Feb 2027`;
+          } else if (resolvedOption === 'balance_30') {
+            const amtTxt = (paidPence > 0 && window.ACWSPaymentModal) ? ` — ${window.ACWSPaymentModal.formatPence(paidPence)}` : '';
+            resStatusEl.textContent = `30% Remaining Balance Paid${amtTxt} (Stripe Verified)`;
+          } else {
+            const amtTxt = (paidPence > 0 && window.ACWSPaymentModal) ? ` — ${window.ACWSPaymentModal.formatPence(paidPence)}` : '';
+            resStatusEl.textContent = `Paid in Full${amtTxt} (Stripe Verified)`;
+          }
+        }
+
         if (data.type === 'vendor' || regType === 'vendor') {
           // Vendor Layout
           const vendorTierLabels = {
@@ -505,6 +549,7 @@
             phone: (cachedPending && cachedPending.phone) || '',
             instagram: (cachedPending && cachedPending.instagram) || '',
             ticketType: data.ticketType || (cachedPending && cachedPending.ticketType) || 'General Admission',
+            paymentOption: resolvedOption,
             refCode: finalRef,
             registeredAt: submissionDate
           };
@@ -629,7 +674,8 @@
 
         ctx.fillStyle = '#8A6A1C';
         ctx.font = '700 12px sans-serif';
-        const ticketTypeStr = ((data.ticketType || 'General Admission').toUpperCase()) + ' PASS · PAID';
+        const badgePaySuffix = data.paymentOption === 'deposit_70' ? '70% DEPOSIT' : 'PAID';
+        const ticketTypeStr = ((data.ticketType || 'General Admission').toUpperCase()) + ` PASS · ${badgePaySuffix}`;
         ctx.fillText(ticketTypeStr, 48 + 368 / 2, 762);
 
         ctx.fillStyle = '#777777';

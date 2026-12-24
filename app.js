@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initVenueMap();
   initModalDialogs();
+  initHomePaymentOptionTriggers();
   initFormsAndValidation();
   syncModalPricing();
 });
@@ -208,6 +209,139 @@ function openVendorModal() {
 }
 
 /* ==========================================================================
+   4B. PAYMENT SCHEDULE MODAL (70% DEPOSIT / 100% FULL / 30% BALANCE)
+   ========================================================================== */
+let attModalPlan = { confirmed: false, option: 'deposit_70', bookingRefCode: '' };
+let vndModalPlan = { confirmed: false, option: 'deposit_70', bookingRefCode: '' };
+
+function initHomePaymentOptionTriggers() {
+  // 1. Homepage Vendor Package Amount Clicks -> Open 70% / Full / 30% Modal -> Redirect to Exhibitor Registration
+  document.querySelectorAll('[data-open-home-pay-modal]').forEach(amountTrigger => {
+    const activate = (e) => {
+      e.preventDefault();
+      if (!window.ACWSPaymentModal) return;
+      const tierKey = amountTrigger.getAttribute('data-open-home-pay-modal') || 'essential';
+      const card = amountTrigger.closest('.price');
+      const title = (card && card.querySelector('.price__name')?.textContent.trim()) || 'Exhibitor Package';
+      const fullAmountPence = Number(amountTrigger.dataset.amountPence || amountTrigger.getAttribute('data-amount-pence')) || 40000;
+
+      window.ACWSPaymentModal.open({
+        context: 'vendor',
+        tierKey,
+        title,
+        vatNote: 'VAT included',
+        fullAmountPence,
+        currentOption: 'deposit_70',
+        confirmVerb: 'Continue with',
+        onConfirm: (details) => {
+          const targetUrl = `exhibitor-registration?tier=${encodeURIComponent(tierKey)}&plan=${encodeURIComponent(details.option)}#package-selector`;
+          window.location.href = targetUrl;
+        }
+      });
+    };
+
+    amountTrigger.addEventListener('click', activate);
+    amountTrigger.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        activate(e);
+      }
+    });
+  });
+
+  // 2. Attendee Quick Modal Select & Payment Plan Pill
+  const attSelect = document.getElementById('att-ticket-type');
+  const attPill = document.getElementById('att-modal-pay-pill');
+  if (attSelect) {
+    attSelect.addEventListener('change', () => {
+      openQuickModalPaymentPlan('attendee', attSelect);
+    });
+  }
+  if (attPill && attSelect) {
+    attPill.addEventListener('click', () => {
+      if (attSelect.value) openQuickModalPaymentPlan('attendee', attSelect);
+    });
+  }
+
+  // 3. Vendor Quick Modal Select & Payment Plan Pill
+  const vndSelect = document.getElementById('vnd-booth-pref');
+  const vndPill = document.getElementById('vnd-modal-pay-pill');
+  if (vndSelect) {
+    vndSelect.addEventListener('change', () => {
+      openQuickModalPaymentPlan('vendor', vndSelect);
+    });
+  }
+  if (vndPill && vndSelect) {
+    vndPill.addEventListener('click', () => {
+      if (vndSelect.value) openQuickModalPaymentPlan('vendor', vndSelect);
+    });
+  }
+}
+
+function openQuickModalPaymentPlan(context, selectEl, onAfterConfirm) {
+  if (!selectEl || !selectEl.value || !window.ACWSPaymentModal) return;
+  const opt = selectEl.options[selectEl.selectedIndex];
+  const fullAmountPence = Number(opt.dataset.amountPence || opt.getAttribute('data-amount-pence')) || 0;
+  const cleanTitle = opt.textContent.replace(/\s*\(.*\)\s*$/, '').trim();
+  const stateObj = context === 'attendee' ? attModalPlan : vndModalPlan;
+
+  window.ACWSPaymentModal.open({
+    context,
+    tierKey: opt.dataset.ticketKey || opt.dataset.packageKey || selectEl.value,
+    title: cleanTitle,
+    vatNote: context === 'vendor' ? 'VAT included' : '',
+    fullAmountPence,
+    currentOption: stateObj.option,
+    bookingRefCode: stateObj.bookingRefCode,
+    confirmVerb: 'Confirm',
+    onConfirm: (details) => {
+      if (context === 'attendee') {
+        attModalPlan = { confirmed: true, option: details.option, bookingRefCode: details.bookingRefCode || '' };
+      } else {
+        vndModalPlan = { confirmed: true, option: details.option, bookingRefCode: details.bookingRefCode || '' };
+      }
+      syncQuickModalPlanPill(context, selectEl);
+      if (typeof onAfterConfirm === 'function') {
+        onAfterConfirm(details);
+      }
+    }
+  });
+}
+
+function syncQuickModalPlanPill(context, selectEl) {
+  const isAtt = context === 'attendee';
+  const pill = document.getElementById(isAtt ? 'att-modal-pay-pill' : 'vnd-modal-pay-pill');
+  const pillLabel = document.getElementById(isAtt ? 'att-modal-pay-pill-label' : 'vnd-modal-pay-pill-label');
+  const submitBtn = document.getElementById(isAtt ? 'att-submit-btn' : 'vnd-submit-btn');
+  const stateObj = isAtt ? attModalPlan : vndModalPlan;
+
+  if (!selectEl || !selectEl.value || !window.ACWSPaymentModal) {
+    if (pill) pill.hidden = true;
+    return;
+  }
+
+  const opt = selectEl.options[selectEl.selectedIndex];
+  const fullPence = Number(opt.dataset.amountPence || opt.getAttribute('data-amount-pence')) || 0;
+  const details = window.ACWSPaymentModal.describeSelection(stateObj.option, fullPence);
+
+  if (pill && pillLabel) {
+    pill.hidden = false;
+    if (stateObj.confirmed) {
+      pill.classList.add('is-confirmed');
+      pillLabel.textContent = `✓ ${details.badgeText}`;
+    } else {
+      pill.classList.remove('is-confirmed');
+      pillLabel.textContent = 'Click to choose: 70% · Full · 30%';
+    }
+  }
+
+  if (submitBtn && stateObj.confirmed) {
+    submitBtn.textContent = isAtt
+      ? `Continue to Pay ${details.shortLabel} (${details.payableFormatted})`
+      : `Continue with ${details.shortLabel} (${details.payableFormatted})`;
+  }
+}
+
+/* ==========================================================================
    5. FORM VALIDATION & CONFIRMATION
    ========================================================================== */
 function initFormsAndValidation() {
@@ -262,8 +396,26 @@ function handleAttendeeSubmit(e) {
 
   if (!isValid) return;
 
+  if (!attModalPlan.confirmed && window.ACWSPaymentModal) {
+    openQuickModalPaymentPlan('attendee', ticketInput, () => {
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
+    });
+    return;
+  }
+
+  const selectedOpt = ticketInput.options[ticketInput.selectedIndex];
+  const ticketKey = selectedOpt.dataset.ticketKey || ticketInput.value;
+  const fullPence = Number(selectedOpt.dataset.amountPence || 2000);
+  const planDetails = window.ACWSPaymentModal
+    ? window.ACWSPaymentModal.describeSelection(attModalPlan.option, fullPence)
+    : null;
+
   const registrantName = nameInput.value.trim();
-  const ticketChoice = ticketInput.options[ticketInput.selectedIndex].text;
+  const ticketChoice = selectedOpt.text;
   const registrantEmail = emailInput.value.trim();
 
   // Capture user location snapshot
@@ -278,6 +430,8 @@ function handleAttendeeSubmit(e) {
       email: registrantEmail,
       phone: phoneInput.value.trim(),
       ticketType: ticketChoice,
+      paymentOption: planDetails ? planDetails.option : 'full_100',
+      payableAmountPence: planDetails ? planDetails.payablePence : fullPence,
       locationData: locationData && locationData.latitude != null ? {
         latitude: locationData.latitude,
         longitude: locationData.longitude,
@@ -289,19 +443,23 @@ function handleAttendeeSubmit(e) {
       submittedAt: new Date().toISOString()
     });
     localStorage.setItem('acws_attendee_modal_registrations', JSON.stringify(existing));
+    sessionStorage.setItem('acws_prefill_attendee', JSON.stringify({
+      fullName: registrantName,
+      email: registrantEmail,
+      phone: phoneInput.value.trim()
+    }));
   } catch (err) {
     // Storage unavailable
   }
 
+  const chosenPlan = attModalPlan.option;
   form.reset();
+  attModalPlan = { confirmed: false, option: 'deposit_70', bookingRefCode: '' };
   if (attendeeModal && typeof attendeeModal.close === 'function') {
     attendeeModal.close();
   }
 
-  showToast(
-    '🎉 Ticket Registration Confirmed',
-    `Thank you, ${registrantName}! Your reservation for ${ticketChoice} at Porchester Hall has been recorded. Confirmation sent to ${registrantEmail}.`
-  );
+  window.location.href = `attendee-registration?ticket=${encodeURIComponent(ticketKey)}&plan=${encodeURIComponent(chosenPlan)}#ticket-selector`;
 }
 
 function handleVendorSubmit(e) {
@@ -356,6 +514,24 @@ function handleVendorSubmit(e) {
 
   if (!isValid) return;
 
+  if (!vndModalPlan.confirmed && window.ACWSPaymentModal) {
+    openQuickModalPaymentPlan('vendor', boothInput, () => {
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
+    });
+    return;
+  }
+
+  const selectedOpt = boothInput.options[boothInput.selectedIndex];
+  const pkgKey = selectedOpt.dataset.packageKey || boothInput.value;
+  const fullPence = Number(selectedOpt.dataset.amountPence || 40000);
+  const planDetails = window.ACWSPaymentModal
+    ? window.ACWSPaymentModal.describeSelection(vndModalPlan.option, fullPence)
+    : null;
+
   const brandName = businessInput.value.trim();
 
   // Capture user location snapshot
@@ -371,7 +547,9 @@ function handleVendorSubmit(e) {
       email: emailInput.value.trim(),
       phone: phoneInput.value.trim(),
       category: categoryInput.value,
-      package: boothInput.options[boothInput.selectedIndex].text,
+      package: selectedOpt.text,
+      paymentOption: planDetails ? planDetails.option : 'deposit_70',
+      payableAmountPence: planDetails ? planDetails.payablePence : fullPence,
       locationData: locationData && locationData.latitude != null ? {
         latitude: locationData.latitude,
         longitude: locationData.longitude,
@@ -383,19 +561,24 @@ function handleVendorSubmit(e) {
       submittedAt: new Date().toISOString()
     });
     localStorage.setItem('acws_vendor_modal_applications', JSON.stringify(existing));
+    sessionStorage.setItem('acws_prefill_vendor', JSON.stringify({
+      businessName: brandName,
+      contactPerson: contactInput.value.trim(),
+      email: emailInput.value.trim(),
+      phone: phoneInput.value.trim()
+    }));
   } catch (err) {
     // Storage unavailable
   }
 
+  const chosenPlan = vndModalPlan.option;
   form.reset();
+  vndModalPlan = { confirmed: false, option: 'deposit_70', bookingRefCode: '' };
   if (vendorModal && typeof vendorModal.close === 'function') {
     vendorModal.close();
   }
 
-  showToast(
-    '✨ Exhibitor Application Received',
-    `Thank you, ${brandName}! Our curation team will review your application and respond within 48 hours.`
-  );
+  window.location.href = `exhibitor-registration?tier=${encodeURIComponent(pkgKey)}&plan=${encodeURIComponent(chosenPlan)}#package-selector`;
 }
 
 /* Helpers */
@@ -505,7 +688,9 @@ async function syncModalPricing() {
           nameEl.textContent = item.label;
         }
         if (amountEl) {
-          amountEl.innerHTML = `&pound;${item.priceInPounds.toLocaleString()}<small>VAT included</small>`;
+          amountEl.dataset.amountPence = item.amountInPence;
+          amountEl.setAttribute('data-amount-pence', item.amountInPence);
+          amountEl.innerHTML = `&pound;${item.priceInPounds.toLocaleString()}<small>VAT included</small><span class="price__plan-hint">Click amount: 70% &middot; Full &middot; 30% &rarr;</span>`;
         }
       });
     }

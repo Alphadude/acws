@@ -19,6 +19,103 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const API_BASE = window.ACWS_API_BASE || 'https://acwsbackend.onrender.com/api/v1';
 
+  // --- Payment Option State (70% Deposit / 100% Full / 30% Balance) ---
+  let selectedPaymentPlan = {
+    confirmed: false,
+    option: 'deposit_70',
+    bookingRefCode: ''
+  };
+
+  function getVendorRadioFullPence(radio) {
+    if (!radio) return 40000;
+    return Number(radio.dataset.amountPence || radio.getAttribute('data-amount-pence')) || 40000;
+  }
+
+  function getVendorRadioTitle(radio) {
+    if (!radio) return 'Exhibitor Package';
+    const titleEl = radio.closest('.pkg-card')?.querySelector('.pkg-card__title');
+    return (titleEl && titleEl.textContent.trim()) || radio.value || 'Exhibitor Package';
+  }
+
+  function updateVendorPlanUI() {
+    const checkedRadio = document.querySelector('input[name="paymentTier"]:checked');
+    const allRadios = document.querySelectorAll('input[name="paymentTier"]');
+
+    allRadios.forEach(radio => {
+      const key = radio.dataset.tierKey;
+      const pill = key ? document.querySelector(`[data-plan-pill="${key}"]`) : null;
+      if (!pill) return;
+      const labelSpan = pill.querySelector('.pkg-plan-pill__label');
+      const actionSpan = pill.querySelector('.pkg-plan-pill__action');
+
+      if (radio.checked && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
+        const details = window.ACWSPaymentModal.describeSelection(
+          selectedPaymentPlan.option,
+          getVendorRadioFullPence(radio)
+        );
+        pill.classList.add('is-confirmed');
+        if (labelSpan) labelSpan.textContent = `✓ ${details.badgeText}`;
+        if (actionSpan) actionSpan.textContent = 'Change';
+      } else {
+        pill.classList.remove('is-confirmed');
+        if (labelSpan) labelSpan.textContent = 'Click amount: 70% · Full · 30%';
+        if (actionSpan) actionSpan.textContent = 'Choose';
+      }
+    });
+
+    const summaryBox = document.getElementById('active-vendor-pay-summary');
+    const summaryText = document.getElementById('vendor-pay-summary-text');
+    const submitBtn = document.getElementById('btn-submit-registration');
+
+    if (checkedRadio && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
+      const details = window.ACWSPaymentModal.describeSelection(
+        selectedPaymentPlan.option,
+        getVendorRadioFullPence(checkedRadio)
+      );
+      const pkgTitle = getVendorRadioTitle(checkedRadio);
+      if (summaryBox && summaryText) {
+        const refNote = selectedPaymentPlan.bookingRefCode ? ` · Ref: ${selectedPaymentPlan.bookingRefCode}` : '';
+        summaryText.textContent = `${pkgTitle} — ${details.shortLabel}: ${details.payableFormatted} (Total fee ${details.fullFormatted})${refNote}`;
+        summaryBox.hidden = false;
+      }
+      if (submitBtn && !submitBtn.disabled) {
+        submitBtn.textContent = `Submit & Pay ${details.shortLabel} (${details.payableFormatted})`;
+      }
+    } else {
+      if (summaryBox) summaryBox.hidden = true;
+      if (submitBtn && !submitBtn.disabled) {
+        submitBtn.textContent = 'Submit Vendor Registration Application';
+      }
+    }
+  }
+
+  function openVendorPaymentModal(radio, onAfterConfirm) {
+    if (!radio || !window.ACWSPaymentModal) return;
+    const currentEmail = document.getElementById('reg-email')?.value?.trim() || '';
+    window.ACWSPaymentModal.open({
+      context: 'vendor',
+      tierKey: radio.dataset.tierKey || '',
+      title: getVendorRadioTitle(radio),
+      vatNote: 'VAT included',
+      fullAmountPence: getVendorRadioFullPence(radio),
+      currentOption: selectedPaymentPlan.option,
+      bookingRefCode: selectedPaymentPlan.bookingRefCode,
+      initialEmail: currentEmail,
+      confirmVerb: 'Confirm',
+      onConfirm: (details) => {
+        selectedPaymentPlan = {
+          confirmed: true,
+          option: details.option,
+          bookingRefCode: details.bookingRefCode || ''
+        };
+        updateVendorPlanUI();
+        if (typeof onAfterConfirm === 'function') {
+          onAfterConfirm(details);
+        }
+      }
+    });
+  }
+
   async function loadVendorPricing() {
     try {
       const res = await fetch(`${API_BASE}/tickets/prices`);
@@ -51,6 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
       });
+      updateVendorPlanUI();
     } catch (err) {
       console.warn('Could not load dynamic vendor pricing, using cached defaults:', err);
     }
@@ -101,13 +199,71 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSelectionLimiter('#objectives-group', 'obj-counter', 3);
   setupSelectionLimiter('#discovery-group', 'disc-counter', 3);
 
-  // --- 2. Interactive Package Card Styling ---
+  // --- 2. Interactive Package Card Styling & Amount Payment Modal ---
   const packageRadios = document.querySelectorAll('input[name="paymentTier"]');
   packageRadios.forEach(radio => {
     radio.addEventListener('change', () => {
       clearError('err-package');
+      updateVendorPlanUI();
     });
   });
+
+  document.querySelectorAll('#package-selector .pkg-card').forEach(card => {
+    card.addEventListener('click', (e) => {
+      if (e.target && e.target.tagName === 'INPUT') return;
+      const radio = card.querySelector('input[name="paymentTier"]');
+      if (!radio) return;
+      radio.checked = true;
+      clearError('err-package');
+      openVendorPaymentModal(radio);
+    });
+  });
+
+  const changeVendorPlanBtn = document.getElementById('btn-change-vendor-pay-plan');
+  if (changeVendorPlanBtn) {
+    changeVendorPlanBtn.addEventListener('click', () => {
+      const checked = document.querySelector('input[name="paymentTier"]:checked');
+      if (checked) openVendorPaymentModal(checked);
+    });
+  }
+
+  // Pre-select package & payment plan if navigated from Homepage pricing cards (?tier=...&plan=...)
+  const preselectTier = urlParams.get('tier');
+  const preselectPlan = urlParams.get('plan');
+  if (preselectTier) {
+    const matchingRadio = document.querySelector(
+      `input[name="paymentTier"][data-tier-key="${CSS.escape(preselectTier)}"], input[name="paymentTier"][value="${CSS.escape(preselectTier)}"]`
+    );
+    if (matchingRadio) {
+      matchingRadio.checked = true;
+    }
+  }
+  if (preselectPlan && window.ACWSPaymentModal && window.ACWSPaymentModal.VALID_OPTIONS.includes(preselectPlan)) {
+    selectedPaymentPlan.confirmed = true;
+    selectedPaymentPlan.option = preselectPlan;
+  }
+  try {
+    const prefillRaw = sessionStorage.getItem('acws_prefill_vendor');
+    if (prefillRaw) {
+      const prefill = JSON.parse(prefillRaw);
+      sessionStorage.removeItem('acws_prefill_vendor');
+      if (prefill.businessName && document.getElementById('reg-business-name')) {
+        document.getElementById('reg-business-name').value = prefill.businessName;
+      }
+      if (prefill.contactPerson && document.getElementById('reg-contact-name')) {
+        document.getElementById('reg-contact-name').value = prefill.contactPerson;
+      }
+      if (prefill.email && document.getElementById('reg-email')) {
+        document.getElementById('reg-email').value = prefill.email;
+      }
+      if (prefill.phone && document.getElementById('reg-phone')) {
+        document.getElementById('reg-phone').value = prefill.phone;
+      }
+    }
+  } catch (err) {
+    // Ignore storage error
+  }
+  updateVendorPlanUI();
 
   // --- 3. Toast Notification Helper ---
   function showToast(title, message, isError = false) {
@@ -341,6 +497,18 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    // Prompt user to select 70% Deposit / 100% Full / 30% Balance if not yet confirmed
+    if (!selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
+      openVendorPaymentModal(packageChecked, () => {
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+        }
+      });
+      return;
+    }
+
     // --- 6. Form Submission with Live Backend Integration ---
     const submitBtn = document.getElementById('btn-submit-registration');
     const originalBtnText = submitBtn.innerHTML;
@@ -355,7 +523,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // Normalize payment tier to match backend validation enum: ['standard', 'premium', 'catwalk', 'executive']
     const rawTier = (packageChecked.value || '').trim();
     const tierDisplay = packageChecked.getAttribute('data-display') || rawTier;
-    const clientPriceInPence = Number(packageChecked.dataset.amountPence || packageChecked.getAttribute('data-amount-pence')) || undefined;
+    const fullPriceInPence = getVendorRadioFullPence(packageChecked);
+    const planDetails = window.ACWSPaymentModal
+      ? window.ACWSPaymentModal.describeSelection(selectedPaymentPlan.option, fullPriceInPence)
+      : {
+          option: 'full_100',
+          percentage: 100,
+          payablePence: fullPriceInPence,
+          payableFormatted: packageChecked.getAttribute('data-price') || '',
+          shortLabel: '100% Full Payment',
+          statusLabel: 'Paid in Full'
+        };
+    const clientPriceInPence = planDetails.payablePence || undefined;
     let paymentTier = 'standard';
     const lowerTier = rawTier.toLowerCase();
     if (lowerTier === 'premium' || lowerTier.includes('designer') || lowerTier.includes('signature') || (lowerTier.includes('catwalk') && lowerTier.includes('stand'))) {
@@ -408,6 +587,10 @@ document.addEventListener('DOMContentLoaded', () => {
       discoveryChannels,
       paymentTier,
       clientPriceInPence,
+      fullPriceInPence,
+      paymentOption: planDetails.option,
+      paymentPercentage: planDetails.percentage,
+      ...(selectedPaymentPlan.bookingRefCode ? { bookingRefCode: selectedPaymentPlan.bookingRefCode } : {}),
       privacyAcknowledged: true,
       marketingConsent
     };
@@ -422,14 +605,15 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify(submissionPayload)
       });
 
-      // Defensive handling: if backend rejects extra fields, retry without locationData or deviceInfo
-      if (!response.ok && (submissionPayload.locationData || submissionPayload.deviceInfo)) {
+      // Defensive handling: if backend rejects extra fields, retry without rejected optional metadata
+      if (!response.ok) {
         const testJson = await response.clone().json().catch(() => null);
         const errMsg = testJson && (testJson.message || JSON.stringify(testJson.errors || ''));
-        if (errMsg && (errMsg.includes('locationData') || errMsg.includes('deviceInfo'))) {
+        const optionalKeys = ['locationData', 'deviceInfo', 'fullPriceInPence', 'paymentOption', 'paymentPercentage', 'bookingRefCode'];
+        const rejectedKeys = optionalKeys.filter(k => errMsg && errMsg.includes(k));
+        if (rejectedKeys.length > 0) {
           const fallbackPayload = { ...submissionPayload };
-          if (errMsg.includes('locationData')) delete fallbackPayload.locationData;
-          if (errMsg.includes('deviceInfo')) delete fallbackPayload.deviceInfo;
+          rejectedKeys.forEach(k => { delete fallbackPayload[k]; });
           response = await fetch(`${API_BASE}/vendors`, {
             method: 'POST',
             headers: {
@@ -522,6 +706,10 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('rec-instagram').textContent = instagram;
       document.getElementById('rec-category').textContent = category;
       document.getElementById('rec-package').textContent = tierDisplay;
+      const recPlanEl = document.getElementById('rec-payment-plan');
+      if (recPlanEl) {
+        recPlanEl.textContent = `${planDetails.shortLabel} (${planDetails.payableFormatted})`;
+      }
       document.getElementById('rec-marketing').textContent = marketingConsent
         ? 'Granted (Email/SMS updates)'
         : 'Declined (Administrative only)';
@@ -623,6 +811,21 @@ document.addEventListener('DOMContentLoaded', () => {
           if (catEl) catEl.textContent = category;
           const pkgEl = document.getElementById('rec-package');
           if (pkgEl) pkgEl.textContent = tierDisplay;
+          const planEl = document.getElementById('rec-payment-plan');
+          if (planEl) {
+            const resolvedOption = verified.paymentOption || cached.paymentOption || 'full_100';
+            const baseFullPence = Number(verified.fullPriceInPence || cached.fullPriceInPence || cached.clientPriceInPence) || 0;
+            if (window.ACWSPaymentModal && baseFullPence > 0) {
+              const d = window.ACWSPaymentModal.describeSelection(resolvedOption, baseFullPence);
+              planEl.textContent = d.statusLabel;
+            } else {
+              planEl.textContent = resolvedOption === 'deposit_70'
+                ? '70% Deposit Paid'
+                : resolvedOption === 'balance_30'
+                  ? '30% Remaining Balance Paid'
+                  : 'Paid in Full (100%)';
+            }
+          }
           const timeEl = document.getElementById('rec-timestamp');
           if (timeEl) timeEl.textContent = submissionDate;
 

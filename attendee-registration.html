@@ -43,7 +43,7 @@
   <meta name="twitter:image" content="https://acwsevents.com/assets/img/og-image.jpg" />
 
   <!-- Apple San Francisco Typeface Stack & Master Design System -->
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 
   <!-- Structured Data: BreadcrumbList -->
   <script type="application/ld+json">
@@ -425,7 +425,7 @@
                 <span class="reg-step-num">8</span>
                 <div>
                   <legend class="reg-section-title">Ticket Type</legend>
-                  <p class="reg-section-desc">Which ticket type are you purchasing? <span class="req">*</span></p>
+                  <p class="reg-section-desc">Click on your preferred ticket or amount below to choose <strong>70% Deposit</strong>, <strong>100% Full Payment</strong>, or <strong>30% Balance</strong>. <span class="req">*</span></p>
                 </div>
               </div>
 
@@ -437,7 +437,11 @@
                   <div class="pkg-card__inner">
                     <span class="pkg-card__badge">Standard Entry</span>
                     <h3 class="pkg-card__title">General Admission</h3>
-                    <div class="pkg-card__price"><span id="price-val-general">&pound;20</span> <small>per person</small></div>
+                    <div class="pkg-card__price pkg-card__price--interactive" title="Click to choose 70% deposit, full payment, or 30% balance"><span id="price-val-general">&pound;20</span> <small>per person</small></div>
+                    <div class="pkg-plan-pill" data-plan-pill="general">
+                      <span class="pkg-plan-pill__label">Click amount: 70% &middot; Full &middot; 30%</span>
+                      <span class="pkg-plan-pill__action">Choose</span>
+                    </div>
                     <p class="pkg-card__desc">Full access to exhibition halls, live runway presentations, workshops &amp; artisan stalls.</p>
                     <ul class="pkg-card__features">
                       <li>Full exhibition day entry (12:00 &ndash; 20:00)</li>
@@ -454,7 +458,11 @@
                   <div class="pkg-card__inner">
                     <span class="pkg-card__badge" style="background:#8A6A1C; color:#FFF;">Best for 2</span>
                     <h3 class="pkg-card__title">Couple Ticket</h3>
-                    <div class="pkg-card__price"><span id="price-val-couple">&pound;35</span> <small>admits 2</small></div>
+                    <div class="pkg-card__price pkg-card__price--interactive" title="Click to choose 70% deposit, full payment, or 30% balance"><span id="price-val-couple">&pound;35</span> <small>admits 2</small></div>
+                    <div class="pkg-plan-pill" data-plan-pill="couple">
+                      <span class="pkg-plan-pill__label">Click amount: 70% &middot; Full &middot; 30%</span>
+                      <span class="pkg-plan-pill__action">Choose</span>
+                    </div>
                     <p class="pkg-card__desc">Discounted joint pass for intending couples, fiancé(e)s or planning partners.</p>
                     <ul class="pkg-card__features">
                       <li>Entry for two attendees</li>
@@ -471,7 +479,11 @@
                   <div class="pkg-card__inner">
                     <span class="pkg-card__badge">Front-Row Luxury</span>
                     <h3 class="pkg-card__title">VIP Royal Experience</h3>
-                    <div class="pkg-card__price"><span id="price-val-vip">&pound;40</span> <small>per person</small></div>
+                    <div class="pkg-card__price pkg-card__price--interactive" title="Click to choose 70% deposit, full payment, or 30% balance"><span id="price-val-vip">&pound;40</span> <small>per person</small></div>
+                    <div class="pkg-plan-pill" data-plan-pill="vip">
+                      <span class="pkg-plan-pill__label">Click amount: 70% &middot; Full &middot; 30%</span>
+                      <span class="pkg-plan-pill__action">Choose</span>
+                    </div>
                     <p class="pkg-card__desc">Fast-track admission, front-row catwalk seats, champagne &amp; luxury gift bag.</p>
                     <ul class="pkg-card__features">
                       <li>Fast-track VIP priority entry</li>
@@ -550,6 +562,12 @@
 
             <!-- SUBMIT BUTTON -->
             <div class="reg-submit-area">
+              <div class="active-pay-summary" id="active-attendee-pay-summary" hidden>
+                <div>
+                  <strong>Selected Payment Plan:</strong> <span id="attendee-pay-summary-text">&mdash;</span>
+                </div>
+                <button type="button" class="active-pay-summary__change" id="btn-change-attendee-pay-plan">Change (70% / Full / 30%)</button>
+              </div>
               <button class="btn btn--gold btn--block btn--lg" type="submit" id="btn-submit-attendee">
                 Complete Registration &amp; Confirm Passes
               </button>
@@ -601,6 +619,10 @@
                   <tr>
                     <th>Ticket Package:</th>
                     <td id="rec-ticket-type">—</td>
+                  </tr>
+                  <tr>
+                    <th>Payment Plan:</th>
+                    <td id="rec-payment-plan">—</td>
                   </tr>
                   <tr>
                     <th>Wedding Timeframe:</th>
@@ -821,6 +843,7 @@
   <!-- Location & Device Services -->
   <script src="assets/js/location-service.js"></script>
   <script src="assets/js/device-detector.js"></script>
+  <script src="assets/js/payment-modal.js"></script>
   <!-- QR Code Generator Library -->
   <script src="assets/js/qrcode.min.js"></script>
   <!-- Attendee Registration Script Logic -->
