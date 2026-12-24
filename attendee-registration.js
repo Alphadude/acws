@@ -328,6 +328,18 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedPaymentPlan.confirmed = true;
     selectedPaymentPlan.option = preselectPlan;
   }
+  try {
+    const prefillRaw = sessionStorage.getItem('acws_prefill_attendee');
+    if (prefillRaw) {
+      const prefill = JSON.parse(prefillRaw);
+      sessionStorage.removeItem('acws_prefill_attendee');
+      if (prefill.fullName && nameInput) nameInput.value = prefill.fullName;
+      if (prefill.email && emailInput) emailInput.value = prefill.email;
+      if (prefill.phone && phoneInput) phoneInput.value = prefill.phone;
+    }
+  } catch (err) {
+    // Ignore storage error
+  }
   updateAttendeePlanUI();
 
   // --- 3. Toast Notifications ---

@@ -443,6 +443,11 @@ function handleAttendeeSubmit(e) {
       submittedAt: new Date().toISOString()
     });
     localStorage.setItem('acws_attendee_modal_registrations', JSON.stringify(existing));
+    sessionStorage.setItem('acws_prefill_attendee', JSON.stringify({
+      fullName: registrantName,
+      email: registrantEmail,
+      phone: phoneInput.value.trim()
+    }));
   } catch (err) {
     // Storage unavailable
   }
@@ -556,6 +561,12 @@ function handleVendorSubmit(e) {
       submittedAt: new Date().toISOString()
     });
     localStorage.setItem('acws_vendor_modal_applications', JSON.stringify(existing));
+    sessionStorage.setItem('acws_prefill_vendor', JSON.stringify({
+      businessName: brandName,
+      contactPerson: contactInput.value.trim(),
+      email: emailInput.value.trim(),
+      phone: phoneInput.value.trim()
+    }));
   } catch (err) {
     // Storage unavailable
   }

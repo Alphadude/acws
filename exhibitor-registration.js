@@ -240,6 +240,27 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedPaymentPlan.confirmed = true;
     selectedPaymentPlan.option = preselectPlan;
   }
+  try {
+    const prefillRaw = sessionStorage.getItem('acws_prefill_vendor');
+    if (prefillRaw) {
+      const prefill = JSON.parse(prefillRaw);
+      sessionStorage.removeItem('acws_prefill_vendor');
+      if (prefill.businessName && document.getElementById('reg-business-name')) {
+        document.getElementById('reg-business-name').value = prefill.businessName;
+      }
+      if (prefill.contactPerson && document.getElementById('reg-contact-name')) {
+        document.getElementById('reg-contact-name').value = prefill.contactPerson;
+      }
+      if (prefill.email && document.getElementById('reg-email')) {
+        document.getElementById('reg-email').value = prefill.email;
+      }
+      if (prefill.phone && document.getElementById('reg-phone')) {
+        document.getElementById('reg-phone').value = prefill.phone;
+      }
+    }
+  } catch (err) {
+    // Ignore storage error
+  }
   updateVendorPlanUI();
 
   // --- 3. Toast Notification Helper ---
