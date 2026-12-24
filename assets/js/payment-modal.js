@@ -167,15 +167,20 @@
           </div>
 
           <div class="pay-opt-balance-panel" id="pay-opt-balance-panel" hidden>
-            <div class="pay-opt-balance-panel__title">Existing Deposit Reference (Optional)</div>
+            <div class="pay-opt-balance-panel__title">Already Paid Your 70% Deposit?</div>
             <p class="pay-opt-balance-panel__hint">
-              If you previously paid your 70% deposit, enter your booking reference code (if available) so we can link your 30% balance payment.
+              Enter your booking reference code <strong>or</strong> registered email address to jump straight to Stripe Checkout for your remaining 30% balance — no need to fill out the form again.
             </p>
             <div class="pay-opt-balance-fields">
               <div class="form-group">
                 <label class="form-label" for="pay-opt-ref-input">Booking Reference Code</label>
-                <input type="text" id="pay-opt-ref-input" class="form-control" placeholder="e.g. ACWS-2027-VND-12345" autocomplete="off" />
+                <input type="text" id="pay-opt-ref-input" class="form-control" placeholder="e.g. ACWS-2027-VND-ABCDE" autocomplete="off" />
               </div>
+              <div class="form-group" style="margin-top:.6rem;">
+                <label class="form-label" for="pay-opt-email-input">Or Registered Email Address</label>
+                <input type="email" id="pay-opt-email-input" class="form-control" placeholder="e.g. bookings@yourbrand.co.uk" autocomplete="email" />
+              </div>
+              <span class="form-err" id="pay-opt-balance-err"></span>
             </div>
           </div>
 
@@ -214,18 +219,116 @@
     });
 
     const form = dialogEl.querySelector('#pay-opt-form');
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!activeConfig) {
         closeModal(false);
         return;
       }
+      const errEl = dialogEl.querySelector('#pay-opt-balance-err');
+      if (errEl) errEl.textContent = '';
+
       const checked = dialogEl.querySelector('input[name="acwsPaymentOption"]:checked');
       const selectedOption = checked ? checked.value : 'full_100';
       const refInput = dialogEl.querySelector('#pay-opt-ref-input');
+      const emailInput = dialogEl.querySelector('#pay-opt-email-input');
       const bookingRefCode = (selectedOption === 'balance_30' && refInput)
-        ? refInput.value.trim()
+        ? refInput.value.trim().toUpperCase()
         : '';
+      const lookupEmail = (selectedOption === 'balance_30' && emailInput)
+        ? emailInput.value.trim().toLowerCase()
+        : '';
+
+      // Direct 30% balance Stripe Checkout via backend when reference code or registered email is provided
+      if (selectedOption === 'balance_30') {
+        if (!bookingRefCode && !lookupEmail) {
+          if (errEl) {
+            errEl.textContent = 'Please enter your Booking Reference Code or Registered Email Address to pay your 30% balance.';
+          }
+          if (refInput) refInput.focus();
+          return;
+        }
+
+        const confirmBtn = dialogEl.querySelector('#pay-opt-confirm-btn');
+        const originalText = confirmBtn ? confirmBtn.textContent : '';
+        if (confirmBtn) {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Connecting to Secure Stripe Checkout...';
+        }
+
+        const API_BASE = window.ACWS_API_BASE || 'https://acwsbackend.onrender.com/api/v1';
+        const ctx = activeConfig.context === 'attendee' ? 'attendee' : 'vendor';
+        const endpoint = ctx === 'attendee'
+          ? `${API_BASE}/payments/attendee-balance/checkout`
+          : `${API_BASE}/payments/vendor-balance/checkout`;
+
+        try {
+          const payload = {};
+          if (bookingRefCode) payload.refCode = bookingRefCode;
+          if (lookupEmail) payload.email = lookupEmail;
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          const json = await res.json().catch(() => null);
+
+          if (!res.ok) {
+            const msg = (json && json.message)
+              || (json && Array.isArray(json.errors) && json.errors.join('. '))
+              || 'Could not locate an existing 70% deposit booking with those details.';
+            if (errEl) errEl.textContent = msg;
+            if (confirmBtn) {
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = originalText;
+            }
+            return;
+          }
+
+          const resData = (json && json.data) || {};
+          if (resData.checkoutUrl) {
+            const totalPence = Math.round(Number(resData.totalPackageAmount || resData.totalTicketAmount || 0) * 100) || activeConfig.fullAmountPence;
+            const balPence = Math.round(Number(resData.balanceAmount || 0) * 100);
+            const storageKey = ctx === 'attendee' ? 'acws_pending_attendee_reg' : 'acws_pending_vendor_app';
+            try {
+              sessionStorage.setItem(storageKey, JSON.stringify({
+                refCode: resData.refCode || bookingRefCode,
+                businessName: resData.businessName || '',
+                fullName: resData.fullName || '',
+                email: lookupEmail,
+                paymentTier: resData.paymentTier || '',
+                ticketType: resData.ticketType || '',
+                paymentOption: 'balance_30',
+                fullPriceInPence: totalPence,
+                clientPriceInPence: balPence,
+                sessionId: resData.sessionId,
+                checkoutUrl: resData.checkoutUrl,
+                createdAt: new Date().toISOString()
+              }));
+            } catch (err) {
+              // Storage unavailable
+            }
+            if (confirmBtn) {
+              confirmBtn.textContent = '🔒 Redirecting to Stripe...';
+            }
+            window.location.href = resData.checkoutUrl;
+            return;
+          }
+        } catch (netErr) {
+          if (errEl) {
+            errEl.textContent = 'Network issue connecting to payment server. Please check your connection and try again.';
+          }
+          if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = originalText;
+          }
+          return;
+        }
+      }
 
       const details = describeSelection(selectedOption, activeConfig.fullAmountPence);
       details.bookingRefCode = bookingRefCode;
@@ -256,8 +359,13 @@
 
     const confirmBtn = dialogEl.querySelector('#pay-opt-confirm-btn');
     if (confirmBtn) {
-      const actionVerb = activeConfig.confirmVerb || 'Continue with';
-      confirmBtn.textContent = `${actionVerb} ${details.shortLabel} (${details.payableFormatted})`;
+      confirmBtn.disabled = false;
+      if (selectedOption === 'balance_30') {
+        confirmBtn.textContent = `Pay 30% Remaining Balance (${details.payableFormatted}) →`;
+      } else {
+        const actionVerb = activeConfig.confirmVerb || 'Continue with';
+        confirmBtn.textContent = `${actionVerb} ${details.shortLabel} (${details.payableFormatted})`;
+      }
     }
   }
 
@@ -278,6 +386,7 @@
       fullAmountPence,
       currentOption,
       bookingRefCode: (config && config.bookingRefCode) || '',
+      initialEmail: (config && config.initialEmail) || '',
       confirmVerb: (config && config.confirmVerb) || 'Select',
       onConfirm: config && config.onConfirm,
       onCancel: config && config.onCancel
@@ -328,6 +437,17 @@
     const refInput = dlg.querySelector('#pay-opt-ref-input');
     if (refInput) {
       refInput.value = activeConfig.bookingRefCode || '';
+      refInput.placeholder = activeConfig.context === 'attendee'
+        ? 'e.g. ACWS-2027-ATT-ABCD'
+        : 'e.g. ACWS-2027-VND-ABCDE';
+    }
+    const emailInput = dlg.querySelector('#pay-opt-email-input');
+    if (emailInput) {
+      emailInput.value = activeConfig.initialEmail || '';
+    }
+    const errEl = dlg.querySelector('#pay-opt-balance-err');
+    if (errEl) {
+      errEl.textContent = '';
     }
 
     syncModalSelectionUI();

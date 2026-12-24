@@ -91,6 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openVendorPaymentModal(radio, onAfterConfirm) {
     if (!radio || !window.ACWSPaymentModal) return;
+    const currentEmail = document.getElementById('reg-email')?.value?.trim() || '';
     window.ACWSPaymentModal.open({
       context: 'vendor',
       tierKey: radio.dataset.tierKey || '',
@@ -99,6 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
       fullAmountPence: getVendorRadioFullPence(radio),
       currentOption: selectedPaymentPlan.option,
       bookingRefCode: selectedPaymentPlan.bookingRefCode,
+      initialEmail: currentEmail,
       confirmVerb: 'Confirm',
       onConfirm: (details) => {
         selectedPaymentPlan = {

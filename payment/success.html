@@ -471,8 +471,26 @@
         const submissionDate = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
         document.getElementById('res-timestamp').textContent = submissionDate;
 
-        const resolvedOption = data.paymentOption || (cachedPending && cachedPending.paymentOption) || 'full_100';
-        const fullPence = Number(data.fullPriceInPence || (cachedPending && cachedPending.fullPriceInPence)) || 0;
+        const stageParam = (urlParams.get('stage') || '').toLowerCase();
+        const inferredFromStage = stageParam === 'deposit_70'
+          ? 'deposit_70'
+          : stageParam === 'balance_30'
+            ? 'balance_30'
+            : stageParam === 'full'
+              ? 'full_100'
+              : '';
+        const inferredFromStatus = data.paymentStatus === 'deposit_paid' ? 'deposit_70' : '';
+        const resolvedOption = data.paymentOption
+          || inferredFromStatus
+          || inferredFromStage
+          || (cachedPending && cachedPending.paymentOption)
+          || 'full_100';
+        const fullPence = Number(
+          data.fullPriceInPence
+          || (data.totalPackageAmount ? Math.round(Number(data.totalPackageAmount) * 100) : 0)
+          || (data.totalTicketAmount ? Math.round(Number(data.totalTicketAmount) * 100) : 0)
+          || (cachedPending && cachedPending.fullPriceInPence)
+        ) || 0;
         const paidPence = Number(
           data.amountPaidInPence
           || (data.pricePaid ? Math.round(Number(data.pricePaid) * 100) : 0)

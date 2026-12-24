@@ -102,6 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openAttendeePaymentModal(radio, onAfterConfirm) {
     if (!radio || !window.ACWSPaymentModal) return;
+    const currentEmail = emailInput ? emailInput.value.trim() : '';
     window.ACWSPaymentModal.open({
       context: 'attendee',
       tierKey: radio.dataset.ticketKey || '',
@@ -109,6 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
       fullAmountPence: getTicketRadioFullPence(radio),
       currentOption: selectedPaymentPlan.confirmed ? selectedPaymentPlan.option : 'deposit_70',
       bookingRefCode: selectedPaymentPlan.bookingRefCode,
+      initialEmail: currentEmail,
       confirmVerb: 'Confirm',
       onConfirm: (details) => {
         selectedPaymentPlan = {
