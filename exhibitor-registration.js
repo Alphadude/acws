@@ -465,6 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const pendingRecord = {
           refCode,
           sessionId,
+          acwsAdConsent: window.ACWSAdMeasurement?.consented() === true,
           businessName,contactPerson,email,phone,instagram,category,paymentTier,tierDisplay,
           paymentOption: planDetails.option,
           clientPriceInPence,
@@ -477,6 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
           console.warn('Storage unavailable', storageErr);
         }
 
+        void window.ACWSAdMeasurement?.startCheckout('vendor', paymentTier, clientPriceInPence, planDetails.option, sessionId);
         submitBtn.innerHTML = '<span>🔒</span> Redirecting to Secure Stripe Checkout...';
         showToast('Redirecting to Stripe', 'Forwarding to secure checkout to complete stand booking...');
         setTimeout(() => {

@@ -1,15 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-P2Z9WMCQ"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-  </script>
+  <meta name="referrer" content="no-referrer">
+
 
   <meta charset="UTF-8" />
+  <link rel="stylesheet" href="/booking.css">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, follow" />
   <title>Payment &amp; Registration Confirmed | African &amp; Caribbean Wedding Show 2027 London</title>
@@ -352,13 +348,24 @@
   <script src="../assets/js/qrcode.min.js"></script>
   <script src="../assets/js/payment-modal.js"></script>
 
+  <script src="/acws-ad-tracking.js"></script>
+  <script src="/acws-consent.js"></script>
+
   <!-- Pass Generation Logic -->
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const urlParams = new URLSearchParams(window.location.search);
-      const sessionId = urlParams.get('session_id') || urlParams.get('sessionId');
-      const refCode = urlParams.get('refCode') || '';
-      const regType = (urlParams.get('type') || 'attendee').toLowerCase();
+      // A verified receipt can be refreshed after sensitive query parameters
+      // have been removed. The checkout session is already held in this tab's
+      // essential pending booking record, not in a tracking event.
+      const cleanReceiptKind = history.state?.acwsVerifiedReceipt;
+      let restorePending=null;
+      if(!urlParams.has('session_id')&&!urlParams.has('sessionId')&&['attendee','vendor'].includes(cleanReceiptKind)){
+        try { restorePending=JSON.parse(sessionStorage.getItem(cleanReceiptKind==='vendor'?'acws_pending_vendor_app':'acws_pending_attendee_reg')||'null'); } catch {}
+      }
+      const sessionId = urlParams.get('session_id') || urlParams.get('sessionId') || restorePending?.sessionId;
+      const refCode = urlParams.get('refCode') || restorePending?.refCode || '';
+      const regType = (urlParams.get('type') || cleanReceiptKind || 'attendee').toLowerCase();
 
       const stateVerifying = document.getElementById('state-verifying');
       const stateSuccess = document.getElementById('state-success');
@@ -425,6 +432,18 @@
 
           if (res.ok && json && json.data) {
             verifiedData = json.data;
+            // Separate opt-in, server-verified initial payments only; no query-string
+            // values nor cached amounts can be used as purchase evidence.
+            if(window.ACWSAdMeasurement?.consented() && ['attendee','vendor'].includes(verifiedData.type)){
+              let adPending=null;
+              try{adPending=JSON.parse(sessionStorage.getItem(verifiedData.type==='vendor'?'acws_pending_vendor_app':'acws_pending_attendee_reg')||'null')}catch{}
+              if(adPending?.acwsAdConsent===true&&adPending.sessionId===sessionId){
+                try{
+                  history.replaceState({acwsVerifiedReceipt:verifiedData.type},'',location.pathname);
+                  void window.ACWSAdMeasurement.verifyPaid(verifiedData,adPending,sessionId);
+                }catch{}
+              }
+            }
             renderSuccessView(verifiedData);
             return;
           }
