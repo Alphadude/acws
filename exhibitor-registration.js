@@ -19,103 +19,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const API_BASE = window.ACWS_API_BASE || 'https://acwsbackend.onrender.com/api/v1';
 
-  // --- Payment Option State (70% Deposit / 100% Full / 30% Balance) ---
-  let selectedPaymentPlan = {
-    confirmed: false,
-    option: 'deposit_70',
-    bookingRefCode: ''
-  };
-
-  function getVendorRadioFullPence(radio) {
-    if (!radio) return 40000;
-    return Number(radio.dataset.amountPence || radio.getAttribute('data-amount-pence')) || 40000;
-  }
-
-  function getVendorRadioTitle(radio) {
-    if (!radio) return 'Exhibitor Package';
-    const titleEl = radio.closest('.pkg-card')?.querySelector('.pkg-card__title');
-    return (titleEl && titleEl.textContent.trim()) || radio.value || 'Exhibitor Package';
-  }
-
-  function updateVendorPlanUI() {
-    const checkedRadio = document.querySelector('input[name="paymentTier"]:checked');
-    const allRadios = document.querySelectorAll('input[name="paymentTier"]');
-
-    allRadios.forEach(radio => {
-      const key = radio.dataset.tierKey;
-      const pill = key ? document.querySelector(`[data-plan-pill="${key}"]`) : null;
-      if (!pill) return;
-      const labelSpan = pill.querySelector('.pkg-plan-pill__label');
-      const actionSpan = pill.querySelector('.pkg-plan-pill__action');
-
-      if (radio.checked && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
-        const details = window.ACWSPaymentModal.describeSelection(
-          selectedPaymentPlan.option,
-          getVendorRadioFullPence(radio)
-        );
-        pill.classList.add('is-confirmed');
-        if (labelSpan) labelSpan.textContent = `✓ ${details.badgeText}`;
-        if (actionSpan) actionSpan.textContent = 'Change';
-      } else {
-        pill.classList.remove('is-confirmed');
-        if (labelSpan) labelSpan.textContent = 'Click amount: 70% · Full · 30%';
-        if (actionSpan) actionSpan.textContent = 'Choose';
-      }
-    });
-
-    const summaryBox = document.getElementById('active-vendor-pay-summary');
-    const summaryText = document.getElementById('vendor-pay-summary-text');
-    const submitBtn = document.getElementById('btn-submit-registration');
-
-    if (checkedRadio && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
-      const details = window.ACWSPaymentModal.describeSelection(
-        selectedPaymentPlan.option,
-        getVendorRadioFullPence(checkedRadio)
-      );
-      const pkgTitle = getVendorRadioTitle(checkedRadio);
-      if (summaryBox && summaryText) {
-        const refNote = selectedPaymentPlan.bookingRefCode ? ` · Ref: ${selectedPaymentPlan.bookingRefCode}` : '';
-        summaryText.textContent = `${pkgTitle} — ${details.shortLabel}: ${details.payableFormatted} (Total fee ${details.fullFormatted})${refNote}`;
-        summaryBox.hidden = false;
-      }
-      if (submitBtn && !submitBtn.disabled) {
-        submitBtn.textContent = `Submit & Pay ${details.shortLabel} (${details.payableFormatted})`;
-      }
-    } else {
-      if (summaryBox) summaryBox.hidden = true;
-      if (submitBtn && !submitBtn.disabled) {
-        submitBtn.textContent = 'Submit Vendor Registration Application';
-      }
-    }
-  }
-
-  function openVendorPaymentModal(radio, onAfterConfirm) {
-    if (!radio || !window.ACWSPaymentModal) return;
-    const currentEmail = document.getElementById('reg-email')?.value?.trim() || '';
-    window.ACWSPaymentModal.open({
-      context: 'vendor',
-      tierKey: radio.dataset.tierKey || '',
-      title: getVendorRadioTitle(radio),
-      vatNote: 'VAT included',
-      fullAmountPence: getVendorRadioFullPence(radio),
-      currentOption: selectedPaymentPlan.option,
-      bookingRefCode: selectedPaymentPlan.bookingRefCode,
-      initialEmail: currentEmail,
-      confirmVerb: 'Confirm',
-      onConfirm: (details) => {
-        selectedPaymentPlan = {
-          confirmed: true,
-          option: details.option,
-          bookingRefCode: details.bookingRefCode || ''
-        };
-        updateVendorPlanUI();
-        if (typeof onAfterConfirm === 'function') {
-          onAfterConfirm(details);
-        }
-      }
-    });
-  }
-
+  // Payment option: new attendees always pay in full; vendors retain full/deposit.
+  function getVendorRadioFullPence(radio) { return Number(radio?.dataset.amountPence)||0; }
+  function updateVendorPlanUI() { document.dispatchEvent(new Event('acws-prices-updated')); }
   async function loadVendorPricing() {
     try {
       const res = await fetch(`${API_BASE}/tickets/prices`);
@@ -200,48 +106,6 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSelectionLimiter('#discovery-group', 'disc-counter', 3);
 
   // --- 2. Interactive Package Card Styling & Amount Payment Modal ---
-  const packageRadios = document.querySelectorAll('input[name="paymentTier"]');
-  packageRadios.forEach(radio => {
-    radio.addEventListener('change', () => {
-      clearError('err-package');
-      updateVendorPlanUI();
-    });
-  });
-
-  document.querySelectorAll('#package-selector .pkg-card').forEach(card => {
-    card.addEventListener('click', (e) => {
-      if (e.target && e.target.tagName === 'INPUT') return;
-      const radio = card.querySelector('input[name="paymentTier"]');
-      if (!radio) return;
-      radio.checked = true;
-      clearError('err-package');
-      openVendorPaymentModal(radio);
-    });
-  });
-
-  const changeVendorPlanBtn = document.getElementById('btn-change-vendor-pay-plan');
-  if (changeVendorPlanBtn) {
-    changeVendorPlanBtn.addEventListener('click', () => {
-      const checked = document.querySelector('input[name="paymentTier"]:checked');
-      if (checked) openVendorPaymentModal(checked);
-    });
-  }
-
-  // Pre-select package & payment plan if navigated from Homepage pricing cards (?tier=...&plan=...)
-  const preselectTier = urlParams.get('tier');
-  const preselectPlan = urlParams.get('plan');
-  if (preselectTier) {
-    const matchingRadio = document.querySelector(
-      `input[name="paymentTier"][data-tier-key="${CSS.escape(preselectTier)}"], input[name="paymentTier"][value="${CSS.escape(preselectTier)}"]`
-    );
-    if (matchingRadio) {
-      matchingRadio.checked = true;
-    }
-  }
-  if (preselectPlan && window.ACWSPaymentModal && window.ACWSPaymentModal.VALID_OPTIONS.includes(preselectPlan)) {
-    selectedPaymentPlan.confirmed = true;
-    selectedPaymentPlan.option = preselectPlan;
-  }
   try {
     const prefillRaw = sessionStorage.getItem('acws_prefill_vendor');
     if (prefillRaw) {
@@ -415,9 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 5. Instagram
     const instagram = document.getElementById('reg-instagram').value.trim();
-    if (!instagram) {
-      markError('err-instagram', 'reg-instagram', 'Please provide your Instagram or main social handle.');
-    }
+
 
     // 6. Base Location
     const baseLocation = document.getElementById('reg-location').value.trim();
@@ -427,11 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 7. Service Area
     const serviceAreas = Array.from(document.querySelectorAll('input[name="serviceArea"]:checked')).map(el => el.value);
-    if (serviceAreas.length === 0) {
-      isValid = false;
-      setError('err-service-area', 'Please select at least one service area.');
-      if (!firstErrorElement) firstErrorElement = document.getElementById('service-area-group');
-    }
+
 
     // 8. Category
     const category = categorySelect.value;
@@ -441,27 +299,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 9. Cultural Markets Served
     const marketsServed = Array.from(document.querySelectorAll('input[name="marketsServed"]:checked')).map(el => el.value);
-    if (marketsServed.length === 0) {
-      isValid = false;
-      setError('err-markets', 'Please select at least one cultural wedding market you serve.');
-      if (!firstErrorElement) firstErrorElement = document.getElementById('markets-group');
-    }
+
 
     // 10. Objectives
     const objectives = Array.from(document.querySelectorAll('input[name="objectives"]:checked')).map(el => el.value);
-    if (objectives.length === 0) {
-      isValid = false;
-      setError('err-objectives', 'Please select 1 to 3 primary participation objectives.');
-      if (!firstErrorElement) firstErrorElement = document.getElementById('objectives-group');
-    }
+
 
     // 11. Discovery Channels
     const discoveryChannels = Array.from(document.querySelectorAll('input[name="discoveryChannels"]:checked')).map(el => el.value);
-    if (discoveryChannels.length === 0) {
-      isValid = false;
-      setError('err-discovery', 'Please select 1 to 3 customer discovery channels.');
-      if (!firstErrorElement) firstErrorElement = document.getElementById('discovery-group');
-    }
+
 
     // 12. Package
     const packageChecked = document.querySelector('input[name="paymentTier"]:checked');
@@ -488,24 +334,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Scroll to first error if invalid
     if (!isValid) {
       if (firstErrorElement) {
+        window.ACWSRevealBookingField?.(firstErrorElement);
         firstErrorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
         if (typeof firstErrorElement.focus === 'function') {
           firstErrorElement.focus();
         }
       }
       showToast('Incomplete Form', 'Please review the highlighted fields to continue.', true);
-      return;
-    }
-
-    // Prompt user to select 70% Deposit / 100% Full / 30% Balance if not yet confirmed
-    if (!selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
-      openVendorPaymentModal(packageChecked, () => {
-        if (typeof form.requestSubmit === 'function') {
-          form.requestSubmit();
-        } else {
-          form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-        }
-      });
       return;
     }
 
@@ -524,8 +359,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const rawTier = (packageChecked.value || '').trim();
     const tierDisplay = packageChecked.getAttribute('data-display') || rawTier;
     const fullPriceInPence = getVendorRadioFullPence(packageChecked);
+    if (!window.ACWSPaymentModal) { submitBtn.disabled=false; submitBtn.innerHTML=originalBtnText; showToast('Payment unavailable','Please refresh or contact ACWS.',true);return; }
     const planDetails = window.ACWSPaymentModal
-      ? window.ACWSPaymentModal.describeSelection(selectedPaymentPlan.option, fullPriceInPence)
+      ? window.ACWSPaymentModal.describeSelection((document.querySelector('input[name=bookingPlan]:checked')?.value==='full' ? 'full_100' : 'deposit_70'), fullPriceInPence)
       : {
           option: 'full_100',
           percentage: 100,
@@ -549,14 +385,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Configurable API base already initialized
 
-    // Capture user location snapshot
-    let locationData = null;
-    if (window.ACWSLocationService) {
-      locationData = await window.ACWSLocationService.getLocation(1500).catch(() => null);
-    }
-
-    // Capture user device diagnostics
-    const deviceInfo = window.ACWSDeviceDetector ? window.ACWSDeviceDetector.getDeviceInfo() : null;
+    const locationData = null;
+    const deviceInfo = null;
 
     const submissionPayload = {
       businessName,
@@ -590,7 +420,6 @@ document.addEventListener('DOMContentLoaded', () => {
       fullPriceInPence,
       paymentOption: planDetails.option,
       paymentPercentage: planDetails.percentage,
-      ...(selectedPaymentPlan.bookingRefCode ? { bookingRefCode: selectedPaymentPlan.bookingRefCode } : {}),
       privacyAcknowledged: true,
       marketingConsent
     };
@@ -604,26 +433,6 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         body: JSON.stringify(submissionPayload)
       });
-
-      // Defensive handling: if backend rejects extra fields, retry without rejected optional metadata
-      if (!response.ok) {
-        const testJson = await response.clone().json().catch(() => null);
-        const errMsg = testJson && (testJson.message || JSON.stringify(testJson.errors || ''));
-        const optionalKeys = ['locationData', 'deviceInfo', 'fullPriceInPence', 'paymentOption', 'paymentPercentage', 'bookingRefCode'];
-        const rejectedKeys = optionalKeys.filter(k => errMsg && errMsg.includes(k));
-        if (rejectedKeys.length > 0) {
-          const fallbackPayload = { ...submissionPayload };
-          rejectedKeys.forEach(k => { delete fallbackPayload[k]; });
-          response = await fetch(`${API_BASE}/vendors`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json'
-            },
-            body: JSON.stringify(fallbackPayload)
-          });
-        }
-      }
 
       const result = await response.json().catch(() => null);
 
@@ -654,17 +463,16 @@ document.addEventListener('DOMContentLoaded', () => {
       // 1. If paid exhibitor tier requiring Stripe payment: redirect to Stripe Checkout
       if (checkoutUrl) {
         const pendingRecord = {
-          ...submissionPayload,
           refCode,
           sessionId,
-          checkoutUrl,
+          businessName,contactPerson,email,phone,instagram,category,paymentTier,tierDisplay,
+          paymentOption: planDetails.option,
+          clientPriceInPence,
+          fullPriceInPence,
           createdAt: new Date().toISOString()
         };
         try {
           sessionStorage.setItem('acws_pending_vendor_app', JSON.stringify(pendingRecord));
-          const existingPending = JSON.parse(localStorage.getItem('acws_pending_vendor_submissions') || '[]');
-          existingPending.push(pendingRecord);
-          localStorage.setItem('acws_pending_vendor_submissions', JSON.stringify(existingPending));
         } catch (storageErr) {
           console.warn('Storage unavailable', storageErr);
         }
@@ -677,67 +485,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // 2. If already confirmed or complimentary: show receipt inline
-      const vendorData = responseData.vendor || responseData;
-      const submissionDate = vendorData.createdAt
-        ? new Date(vendorData.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
-        : new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+      throw new Error('Secure checkout was not created. No new payment has been confirmed; please contact ACWS before retrying.');
 
-      // Save to localStorage as a client-side backup
-      try {
-        const existing = JSON.parse(localStorage.getItem('acws_vendor_submissions') || '[]');
-        existing.push({
-          ...submissionPayload,
-          refCode,
-          submittedAt: submissionDate,
-          id: vendorData._id || null
-        });
-        localStorage.setItem('acws_vendor_submissions', JSON.stringify(existing));
-      } catch (storageErr) {
-        console.warn('Storage unavailable', storageErr);
-      }
-
-      // Populate confirmation receipt with live server data
-      document.getElementById('receipt-ref').textContent = refCode;
-      document.getElementById('rec-business-name').textContent = businessName;
-      document.getElementById('rec-contact-name').textContent = contactPerson;
-      document.getElementById('rec-email').textContent = email;
-      document.getElementById('rec-phone').textContent = phone;
-      document.getElementById('rec-instagram').textContent = instagram;
-      document.getElementById('rec-category').textContent = category;
-      document.getElementById('rec-package').textContent = tierDisplay;
-      const recPlanEl = document.getElementById('rec-payment-plan');
-      if (recPlanEl) {
-        recPlanEl.textContent = `${planDetails.shortLabel} (${planDetails.payableFormatted})`;
-      }
-      document.getElementById('rec-marketing').textContent = marketingConsent
-        ? 'Granted (Email/SMS updates)'
-        : 'Declined (Administrative only)';
-      document.getElementById('rec-timestamp').textContent = submissionDate;
-
-      const recGeoOrigin = document.getElementById('rec-geo-origin');
-      if (recGeoOrigin) {
-        if (locationData && locationData.latitude != null) {
-          const place = locationData.city ? `${locationData.city}, ${locationData.country || ''}` : `${locationData.latitude.toFixed(4)}, ${locationData.longitude.toFixed(4)}`;
-          const badge = (locationData.source || 'ip').toUpperCase();
-          recGeoOrigin.textContent = `${place} (Lat: ${locationData.latitude.toFixed(4)}, Long: ${locationData.longitude.toFixed(4)}) [${badge}]`;
-        } else {
-          recGeoOrigin.textContent = 'Standard submission';
-        }
-      }
-
-      const recDeviceEl = document.getElementById('rec-device-info');
-      if (recDeviceEl) {
-        recDeviceEl.textContent = deviceInfo ? deviceInfo.summary : 'Desktop';
-      }
-
-      // Transition to success receipt view
-      form.style.display = 'none';
-      const successCard = document.getElementById('submission-success');
-      successCard.style.display = 'block';
-      successCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-      showToast('Application Submitted!', `Reference: ${refCode}. Our curation team will review within 48 hours.`);
     } catch (err) {
       console.error('Vendor submission error:', err);
       submitBtn.disabled = false;
