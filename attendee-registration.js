@@ -23,109 +23,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // Preload clean pass badge background template
   const passTemplateImg = new Image();
   passTemplateImg.crossOrigin = 'anonymous';
-  passTemplateImg.src = 'assets/img/attendee-pass-clean.png';
+  passTemplateImg.src = '/assets/img/attendee-pass-clean.png';
 
   let currentAttendeePassData = null;
 
   // Authoritative API base
   const API_BASE = window.ACWS_API_BASE || 'https://acwsbackend.onrender.com/api/v1';
 
-  // --- Payment Option State (70% Deposit / 100% Full / 30% Balance) ---
-  let selectedPaymentPlan = {
-    confirmed: false,
-    option: 'full_100',
-    bookingRefCode: ''
-  };
-
-  function getTicketRadioFullPence(radio) {
-    if (!radio) return 2000;
-    return Number(radio.dataset.amountPence || radio.getAttribute('data-amount-pence')) || 2000;
-  }
-
-  function getTicketRadioTitle(radio) {
-    if (!radio) return 'Attendee Ticket';
-    const titleEl = radio.closest('.pkg-card')?.querySelector('.pkg-card__title');
-    return (titleEl && titleEl.textContent.trim()) || radio.value || 'Attendee Ticket';
-  }
-
-  function updateAttendeePlanUI() {
-    const checkedRadio = document.querySelector('input[name="ticketType"]:checked');
-    const allRadios = document.querySelectorAll('input[name="ticketType"]');
-
-    allRadios.forEach(radio => {
-      const key = radio.dataset.ticketKey;
-      const pill = key ? document.querySelector(`[data-plan-pill="${key}"]`) : null;
-      if (!pill) return;
-      const labelSpan = pill.querySelector('.pkg-plan-pill__label');
-      const actionSpan = pill.querySelector('.pkg-plan-pill__action');
-
-      if (radio.checked && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
-        const details = window.ACWSPaymentModal.describeSelection(
-          selectedPaymentPlan.option,
-          getTicketRadioFullPence(radio)
-        );
-        pill.classList.add('is-confirmed');
-        if (labelSpan) labelSpan.textContent = `✓ ${details.badgeText}`;
-        if (actionSpan) actionSpan.textContent = 'Change';
-      } else {
-        pill.classList.remove('is-confirmed');
-        if (labelSpan) labelSpan.textContent = 'Click amount: 70% · Full · 30%';
-        if (actionSpan) actionSpan.textContent = 'Choose';
-      }
-    });
-
-    const summaryBox = document.getElementById('active-attendee-pay-summary');
-    const summaryText = document.getElementById('attendee-pay-summary-text');
-    const submitBtn = document.getElementById('btn-submit-attendee');
-
-    if (checkedRadio && selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
-      const details = window.ACWSPaymentModal.describeSelection(
-        selectedPaymentPlan.option,
-        getTicketRadioFullPence(checkedRadio)
-      );
-      const tTitle = getTicketRadioTitle(checkedRadio);
-      if (summaryBox && summaryText) {
-        const refNote = selectedPaymentPlan.bookingRefCode ? ` · Ref: ${selectedPaymentPlan.bookingRefCode}` : '';
-        summaryText.textContent = `${tTitle} — ${details.shortLabel}: ${details.payableFormatted} (Total ${details.fullFormatted})${refNote}`;
-        summaryBox.hidden = false;
-      }
-      if (submitBtn && !submitBtn.disabled) {
-        submitBtn.textContent = `Complete & Pay ${details.shortLabel} (${details.payableFormatted})`;
-      }
-    } else {
-      if (summaryBox) summaryBox.hidden = true;
-      if (submitBtn && !submitBtn.disabled) {
-        submitBtn.textContent = 'Complete Registration & Confirm Passes';
-      }
-    }
-  }
-
-  function openAttendeePaymentModal(radio, onAfterConfirm) {
-    if (!radio || !window.ACWSPaymentModal) return;
-    const currentEmail = emailInput ? emailInput.value.trim() : '';
-    window.ACWSPaymentModal.open({
-      context: 'attendee',
-      tierKey: radio.dataset.ticketKey || '',
-      title: getTicketRadioTitle(radio),
-      fullAmountPence: getTicketRadioFullPence(radio),
-      currentOption: selectedPaymentPlan.confirmed ? selectedPaymentPlan.option : 'deposit_70',
-      bookingRefCode: selectedPaymentPlan.bookingRefCode,
-      initialEmail: currentEmail,
-      confirmVerb: 'Confirm',
-      onConfirm: (details) => {
-        selectedPaymentPlan = {
-          confirmed: true,
-          option: details.option,
-          bookingRefCode: details.bookingRefCode || ''
-        };
-        updateAttendeePlanUI();
-        if (typeof onAfterConfirm === 'function') {
-          onAfterConfirm(details);
-        }
-      }
-    });
-  }
-
+  // Payment option: new attendees always pay in full; vendors retain full/deposit.
+  function getTicketRadioFullPence(radio) { return Number(radio?.dataset.amountPence)||0; }
+  function updateAttendeePlanUI() { document.dispatchEvent(new Event('acws-prices-updated')); }
   // --- Dynamic Ticket Pricing Sync ---
   async function loadTicketPrices() {
     try {
@@ -288,48 +195,6 @@ document.addEventListener('DOMContentLoaded', () => {
     cb.addEventListener('change', () => clearError('err-services'));
   });
 
-  const ticketRadios = document.querySelectorAll('input[name="ticketType"]');
-  ticketRadios.forEach(radio => {
-    radio.addEventListener('change', () => {
-      clearError('err-ticket-type');
-      updateAttendeePlanUI();
-    });
-  });
-
-  document.querySelectorAll('#ticket-selector .pkg-card').forEach(card => {
-    card.addEventListener('click', (e) => {
-      if (e.target && e.target.tagName === 'INPUT') return;
-      const radio = card.querySelector('input[name="ticketType"]');
-      if (!radio) return;
-      radio.checked = true;
-      clearError('err-ticket-type');
-      openAttendeePaymentModal(radio);
-    });
-  });
-
-  const changeAttendeePlanBtn = document.getElementById('btn-change-attendee-pay-plan');
-  if (changeAttendeePlanBtn) {
-    changeAttendeePlanBtn.addEventListener('click', () => {
-      const checked = document.querySelector('input[name="ticketType"]:checked');
-      if (checked) openAttendeePaymentModal(checked);
-    });
-  }
-
-  // Pre-select ticket & payment plan if navigated with query params (?ticket=...&plan=...)
-  const preselectTicket = urlParams.get('ticket') || urlParams.get('tier');
-  const preselectPlan = urlParams.get('plan');
-  if (preselectTicket) {
-    const matchingTicket = document.querySelector(
-      `input[name="ticketType"][data-ticket-key="${CSS.escape(preselectTicket)}"], input[name="ticketType"][value="${CSS.escape(preselectTicket)}"]`
-    );
-    if (matchingTicket) {
-      matchingTicket.checked = true;
-    }
-  }
-  if (preselectPlan && window.ACWSPaymentModal && window.ACWSPaymentModal.VALID_OPTIONS.includes(preselectPlan)) {
-    selectedPaymentPlan.confirmed = true;
-    selectedPaymentPlan.option = preselectPlan;
-  }
   try {
     const prefillRaw = sessionStorage.getItem('acws_prefill_attendee');
     if (prefillRaw) {
@@ -596,32 +461,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 6. Planned Wedding Timeframe (Required for couples)
     const weddingTimeframe = timeframeSelect.value;
-    if (isCouple && !weddingTimeframe) {
-      markError('err-timeframe', 'att-timeframe', 'Please select your planned wedding timeframe.');
-    }
+
 
     // 7. Planned Wedding Location (Required for couples)
     const weddingLocation = locationSelect.value;
-    if (isCouple && !weddingLocation) {
-      markError('err-location', 'att-location', 'Where are you planning to hold your wedding? Please select a location.');
-    }
+
 
     // 8. Optional: Wedding Budget
     const weddingBudget = document.getElementById('att-budget')?.value || 'Not specified';
 
     // 9. Services Needed (Required for couples)
     const servicesNeeded = Array.from(document.querySelectorAll('input[name="servicesNeeded"]:checked')).map(el => el.value);
-    if (isCouple && servicesNeeded.length === 0) {
-      isValid = false;
-      setError('err-services', 'Please select at least one wedding service you are looking for.');
-      if (!firstErrorElement) firstErrorElement = document.getElementById('services-group');
-    }
+
 
     // 10. How You Heard About ACWS (Required)
     const discoveryChannel = discoverySelect.value;
-    if (!discoveryChannel) {
-      markError('err-discovery', 'att-discovery', 'Please tell us how you heard about ACWS.');
-    }
+
 
     // 11. Ticket Type (Required)
     const ticketChecked = document.querySelector('input[name="ticketType"]:checked');
@@ -648,24 +503,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Scroll to first error if invalid
     if (!isValid) {
       if (firstErrorElement) {
+        window.ACWSRevealBookingField?.(firstErrorElement);
         firstErrorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
         if (typeof firstErrorElement.focus === 'function') {
           firstErrorElement.focus();
         }
       }
       showToast('Incomplete Form', 'Please review the highlighted fields to continue.', true);
-      return;
-    }
-
-    // Prompt user to select 70% Deposit / 100% Full / 30% Balance if not yet confirmed
-    if (!selectedPaymentPlan.confirmed && window.ACWSPaymentModal) {
-      openAttendeePaymentModal(ticketChecked, () => {
-        if (typeof form.requestSubmit === 'function') {
-          form.requestSubmit();
-        } else {
-          form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-        }
-      });
       return;
     }
 
@@ -680,7 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const ticketType = ticketChecked.value;
     const fullPriceInPence = getTicketRadioFullPence(ticketChecked);
     const planDetails = window.ACWSPaymentModal
-      ? window.ACWSPaymentModal.describeSelection(selectedPaymentPlan.option, fullPriceInPence)
+      ? window.ACWSPaymentModal.describeSelection('full_100', fullPriceInPence)
       : {
           option: 'full_100',
           percentage: 100,
@@ -692,14 +536,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const ticketPrice = planDetails.payableFormatted || ticketChecked.getAttribute('data-price') || '£20';
     const clientPriceInPence = planDetails.payablePence || undefined;
 
-    // Capture user location snapshot
-    let locationData = null;
-    if (window.ACWSLocationService) {
-      locationData = await window.ACWSLocationService.getLocation(1500).catch(() => null);
-    }
-
-    // Capture user device diagnostics
-    const deviceInfo = window.ACWSDeviceDetector ? window.ACWSDeviceDetector.getDeviceInfo() : null;
+    const locationData = null;
+    const deviceInfo = null;
 
     const submissionPayload = {
       fullName,
@@ -725,14 +563,13 @@ document.addEventListener('DOMContentLoaded', () => {
       guestCount: 'Not specified',
       servicesNeeded,
       culturalInfluences: [],
-      discoveryChannel: discoveryChannel || 'Instagram',
+      discoveryChannel: discoveryChannel || 'Not specified',
       ticketType,
       ticketPrice,
       clientPriceInPence,
       fullPriceInPence,
       paymentOption: planDetails.option,
       paymentPercentage: planDetails.percentage,
-      ...(selectedPaymentPlan.bookingRefCode ? { bookingRefCode: selectedPaymentPlan.bookingRefCode } : {}),
       privacyAcknowledged: true,
       marketingConsent,
       partnerConsent
@@ -749,26 +586,6 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         body: JSON.stringify(submissionPayload)
       });
-
-      // Defensive handling: if backend strict validator rejects extra contact, location, device, or payment fields, retry cleanly
-      if (!response.ok) {
-        const testJson = await response.clone().json().catch(() => null);
-        const errMsg = testJson && (testJson.message || JSON.stringify(testJson.errors || ''));
-        const optionalKeys = ['phone', 'instagram', 'locationData', 'deviceInfo', 'fullPriceInPence', 'paymentOption', 'paymentPercentage', 'bookingRefCode'];
-        const rejectedKeys = optionalKeys.filter(k => errMsg && errMsg.includes(k));
-        if (rejectedKeys.length > 0) {
-          const fallbackPayload = { ...submissionPayload };
-          rejectedKeys.forEach(k => { delete fallbackPayload[k]; });
-          response = await fetch(`${API_BASE}/attendees`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json'
-            },
-            body: JSON.stringify(fallbackPayload)
-          });
-        }
-      }
 
       const resJson = await response.json().catch(() => null);
 
@@ -790,17 +607,16 @@ document.addEventListener('DOMContentLoaded', () => {
       // 1. If paid ticket requiring Stripe payment: redirect directly to Stripe Checkout
       if (checkoutUrl) {
         const pendingRecord = {
-          ...submissionPayload,
           refCode,
           sessionId,
-          checkoutUrl,
+          fullName,email,phone,instagram,ticketType,attendeeType,ticketPrice,
+          paymentOption: planDetails.option,
+          clientPriceInPence,
+          fullPriceInPence,
           createdAt: new Date().toISOString()
         };
         try {
           sessionStorage.setItem('acws_pending_attendee_reg', JSON.stringify(pendingRecord));
-          const existingPending = JSON.parse(localStorage.getItem('acws_pending_attendee_registrations') || '[]');
-          existingPending.push(pendingRecord);
-          localStorage.setItem('acws_pending_attendee_registrations', JSON.stringify(existingPending));
         } catch (storageErr) {
           console.warn('Storage unavailable', storageErr);
         }
@@ -813,90 +629,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // 2. If complimentary or free pass: finalize immediately inline
-      const attendeeRecord = responseData.attendee || responseData;
-      const submissionDate = attendeeRecord.registeredAt
-        ? new Date(attendeeRecord.registeredAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
-        : new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+      throw new Error('Secure checkout was not created. No new payment has been confirmed; please contact ACWS before retrying.');
 
-      // Save to localStorage as a client-side backup
-      try {
-        const existing = JSON.parse(localStorage.getItem('acws_attendee_registrations') || '[]');
-        existing.push({
-          ...submissionPayload,
-          refCode,
-          id: attendeeRecord._id || null,
-          registeredAt: submissionDate
-        });
-        localStorage.setItem('acws_attendee_registrations', JSON.stringify(existing));
-      } catch (storageErr) {
-        console.warn('Storage unavailable', storageErr);
-      }
-
-      // Populate summary receipt with live data
-      document.getElementById('receipt-ref').textContent = refCode;
-      document.getElementById('rec-full-name').textContent = fullName;
-      document.getElementById('rec-email').textContent = email;
-      if (document.getElementById('rec-phone')) {
-        document.getElementById('rec-phone').textContent = phone;
-      }
-      if (document.getElementById('rec-instagram')) {
-        document.getElementById('rec-instagram').textContent = instagram || 'None provided';
-      }
-      document.getElementById('rec-type').textContent = attendeeType;
-      document.getElementById('rec-ticket-type').textContent = `${ticketType} (${planDetails.fullFormatted || ticketPrice})`;
-      const recPlanEl = document.getElementById('rec-payment-plan');
-      if (recPlanEl) {
-        recPlanEl.textContent = `${planDetails.shortLabel} (${planDetails.payableFormatted})`;
-      }
-      document.getElementById('rec-timeframe').textContent = weddingTimeframe || 'Not applicable';
-      document.getElementById('rec-location').textContent = weddingLocation || 'Not applicable';
-      document.getElementById('rec-budget').textContent = weddingBudget;
-      document.getElementById('rec-services').textContent = servicesNeeded.length ? servicesNeeded.join(', ') : 'None selected';
-      document.getElementById('rec-marketing').textContent = marketingConsent ? 'Granted (Email updates)' : 'Declined';
-      document.getElementById('rec-partners').textContent = partnerConsent ? 'Granted (Partner offers)' : 'Declined';
-      document.getElementById('rec-timestamp').textContent = submissionDate;
-
-      const recGeoOrigin = document.getElementById('rec-geo-origin');
-      if (recGeoOrigin) {
-        if (locationData && locationData.latitude != null) {
-          const place = locationData.city ? `${locationData.city}, ${locationData.country || ''}` : `${locationData.latitude.toFixed(4)}, ${locationData.longitude.toFixed(4)}`;
-          const badge = (locationData.source || 'ip').toUpperCase();
-          recGeoOrigin.textContent = `${place} (Lat: ${locationData.latitude.toFixed(4)}, Long: ${locationData.longitude.toFixed(4)}) [${badge}]`;
-        } else {
-          recGeoOrigin.textContent = 'Not specified';
-        }
-      }
-
-      const recDeviceEl = document.getElementById('rec-device-info');
-      if (recDeviceEl) {
-        recDeviceEl.textContent = deviceInfo ? deviceInfo.summary : 'Desktop';
-      }
-
-      // Store pass data and render pass onto canvas
-      currentAttendeePassData = {
-        fullName,
-        email,
-        phone,
-        instagram,
-        attendeeType,
-        ticketType,
-        refCode,
-        registeredAt: submissionDate
-      };
-
-      const passCanvas = document.getElementById('attendee-pass-canvas');
-      if (passCanvas) {
-        await renderPassToCanvas(passCanvas, currentAttendeePassData);
-      }
-
-      // Transition to success receipt view
-      form.style.display = 'none';
-      const successCard = document.getElementById('submission-success');
-      successCard.style.display = 'block';
-      successCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-      showToast('Registration Confirmed!', `Pass Reference: ${refCode}`);
     } catch (err) {
       console.error('Registration error:', err);
       submitBtn.disabled = false;
